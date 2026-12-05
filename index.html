@@ -469,6 +469,13 @@ body{font-size:15px}
 .fbfoot .btn{min-height:44px}
 .fbe{background:var(--bad-bg);color:var(--bad);font-weight:700;font-size:13px;border-radius:8px;padding:6px 10px}
 .fbthx{font-family:var(--display);font-size:24px;font-weight:700;padding:10px 0}
+.fbphoto{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:1.5px dashed var(--line);background:var(--surface-2);color:var(--ink);border-radius:10px;font-weight:700;font-size:14px;padding:6px 12px;width:100%}
+.fbphoto.big{min-height:64px;font-size:15px;border-color:var(--leaf)}
+.fbthumbs{display:flex;gap:8px;flex-wrap:wrap}
+.fbth{position:relative;width:72px;height:72px}
+.fbth img{width:100%;height:100%;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.fbrm{position:absolute;top:-8px;right:-8px;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:18px;line-height:1;padding:0}
+.fbhint{font-size:12px;color:var(--muted)}
 @media (max-width:560px){.fbwrap{left:0;right:0;bottom:0;width:100%}.fbcard{border-radius:16px 16px 0 0;border-bottom:0;padding-bottom:max(14px,env(safe-area-inset-bottom))}}
 @media (prefers-reduced-motion:no-preference){.fbcard{animation:fbup .2s ease-out}@keyframes fbup{from{opacity:0;transform:translateY(12px)}}}
 </style></head><body>
@@ -1266,14 +1273,17 @@ function copyText(t){
 /* ---------- FEEDBACK (monthly popup for managers and leads) ---------- */
 // Questions and texts live here. Answers are sent with the 'feedback' op and stored in the FEEDBACK tab.
 const FB={
- VER:'2026-11-26',   // app version written with each answer
+ VER:'2026-12-05',   // app version written with each answer
  MIN_DAYS:3,         // days of use before the first popup
  COOLDOWN:30,        // days between popups after an answer (and after two "Not now")
  SNOOZE:7,           // days until the next popup after one "Not now"
  MAX_DISMISS:2,      // "Not now" count before skipping the whole month
  DELAY:7000,         // ms after a finished task or screen change before the popup may appear
  SETTLE:20000,       // ms after opening the app before any popup may appear
- MAX:500             // max characters in a note
+ MAX:500,            // max characters in a note
+ MAX_PHOTOS:3,       // pictures per answer
+ PHOTO_EDGE:1400,    // longest side in px after shrinking
+ PHOTO_Q:0.78        // JPEG quality
 };
 const FBQ=[
  {k:'q1',n:'n1',es:'La app es fácil de usar.',en:'The app is easy to use.'},
@@ -1308,11 +1318,11 @@ function fbTry(){
 }
 function fbOpen(manual){
  if(S.fb||!S.me||!/^(manager|lead)$/.test(S.role))return;
- S.fb={step:0,q1:'',q2:'',n1:'',n2:'',t3:'',open1:false,open2:false,sending:false,err:false,done:false,manual:!!manual};
- S.fbShown=true;S.fbPrev=document.activeElement;fbDraw('.fbs');
+ S.fb={step:0,q1:'',q2:'',n1:'',n2:'',t3:'',ph:[],perr:'',open1:false,open2:false,sending:false,err:false,done:false,manual:!!manual};
+ S.fbShown=true;S.fbPrev=document.activeElement;fbFileIn();fbDraw('.fbs');
 }
 function fbClose(){
- S.fb=null;const el=document.getElementById('fb');if(el)el.innerHTML='';
+ fbFileOut();S.fb=null;const el=document.getElementById('fb');if(el)el.innerHTML='';
  const p=S.fbPrev;S.fbPrev=null;try{if(p&&p.focus&&document.contains(p))p.focus({preventScroll:true})}catch(e){}
 }
 function fbDismiss(){
@@ -1324,6 +1334,56 @@ function fbDismiss(){
  }
  fbClose();
 }
+const fbCam='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
+function fbFileIn(){
+ fbFileOut();
+ const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.id='fbfile';i.hidden=true;
+ i.addEventListener('change',()=>{fbAddFiles([...i.files]);i.value=''});
+ document.body.appendChild(i);
+}
+function fbFileOut(){const i=document.getElementById('fbfile');if(i)i.remove()}
+function fbCompress(file){
+ return new Promise((ok,bad)=>{
+  const u=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{
+   try{
+    const k=Math.min(1,FB.PHOTO_EDGE/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.max(1,Math.round(im.naturalWidth*k)),h=Math.max(1,Math.round(im.naturalHeight*k));
+    const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);
+    URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',FB.PHOTO_Q));
+   }catch(e){URL.revokeObjectURL(u);bad(e)}
+  };
+  im.onerror=()=>{URL.revokeObjectURL(u);bad(new Error('img'))};
+  im.src=u;
+ });
+}
+async function fbAddFiles(files){
+ const f=S.fb;if(!f||f.done)return;
+ files=files.filter(x=>x&&/^image\//.test(x.type));if(!files.length)return;
+ f.perr='';
+ for(const file of files){
+  if(f.ph.length>=FB.MAX_PHOTOS){f.perr=L('Máximo 3 fotos.','Maximum 3 photos.');break}
+  try{const d=await fbCompress(file);if(!S.fb)return;f.ph.push({url:d,b64:d.split(',')[1]})}
+  catch(e){f.perr=L('No se pudo leer esta imagen.','Could not read this image.')}
+ }
+ if(!S.fb)return;
+ if(f.ph.length&&f.step<2)f.step=2;   // a photo jumps to the note step
+ fbDraw(f.step===2?'#fbt':'');
+}
+function fbPaste(e){
+ if(!S.fb||S.fb.done)return;
+ const it=[...((e.clipboardData&&e.clipboardData.items)||[])].filter(x=>x.kind==='file'&&/^image\//.test(x.type));
+ if(!it.length)return;
+ e.preventDefault();fbAddFiles(it.map(x=>x.getAsFile()));
+}
+document.addEventListener('paste',fbPaste);
+document.addEventListener('dragover',e=>{if(S.fb&&!S.fb.done&&e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault()});
+document.addEventListener('drop',e=>{if(!S.fb||S.fb.done||!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();fbAddFiles([...e.dataTransfer.files])});
+const fbMouse=()=>{try{return matchMedia('(pointer:fine)').matches}catch(e){return false}};
+function fbThumbs(f){
+ if(!f.ph.length&&!f.perr)return '';
+ return `<div class="fbthumbs">${f.ph.map((p,i)=>`<div class="fbth"><img src="${p.url}" alt="${L('Foto','Photo')} ${i+1}"><button class="fbrm" data-act="fbRmPhoto" data-i="${i}" aria-label="${L('Quitar foto','Remove photo')} ${i+1}">×</button></div>`).join('')}</div>${f.perr?`<div class="fbe" role="alert">${f.perr}</div>`:''}`;
+}
+const fbPhotoBtn=(big,f)=>f.ph.length>=FB.MAX_PHOTOS?'':`<button class="fbphoto ${big?'big':''}" data-act="fbPhoto">${fbCam}<span>${L('Añadir foto o captura de pantalla','Add photo or screenshot')}</span></button>`;
 function fbDraw(focus){
  const el=document.getElementById('fb'),f=S.fb;if(!el||!f)return;
  const sc=fbScale();let h='';
@@ -1337,21 +1397,24 @@ function fbDraw(focus){
    h+=`<p class="fbq" id="fbq">${L(q.es,q.en)}</p><div class="fbscale" role="group" aria-labelledby="fbq">${[1,2,3,4,5].map(n=>`<button class="fbs ${+v===n?'on':''}" data-act="fbSel" data-v="${n}" aria-pressed="${+v===n}" aria-label="${n} ${esc(sc[n-1])}">${n}</button>`).join('')}</div>`;
    h+=v?`<div class="fbpick">${v} · ${esc(sc[v-1])}</div>`:`<div class="fbends"><span>${esc(sc[0])}</span><span>${esc(sc[4])}</span></div>`;
    h+=f['open'+(st+1)]?`<textarea id="fbn" rows="2" maxlength="${FB.MAX}" data-fb="${q.n}" aria-label="${L('Nota','Note')}">${esc(f[q.n])}</textarea>`:`<button class="linkbtn fbadd" data-act="fbNote">${L('+ Agregar una nota','+ Add a note')}</button>`;
+   h+=fbPhotoBtn(false,f)+fbThumbs(f);
    h+=`<div class="fbfoot"><button class="btn" data-act="fbClose">${L('Ahora no','Not now')}</button><button class="btn primary" data-act="fbNext">${L('Siguiente','Next')}</button></div>`;
   }else{
    h+=`<p class="fbq" id="fbq">${L(FBT.es,FBT.en)}</p><textarea id="fbt" rows="4" maxlength="${FB.MAX}" data-fb="t3" aria-labelledby="fbq">${esc(f.t3)}</textarea><div class="fbcount" id="fbc">${f.t3.length} / ${FB.MAX}</div>`;
+   h+=fbThumbs(f)+fbPhotoBtn(true,f);
+   if(fbMouse())h+=`<div class="fbhint">${L('También puedes pegar o soltar aquí una captura de pantalla.','You can also paste or drop a screenshot here.')}</div>`;
    if(f.err)h+=`<div class="fbe" role="alert">${L('No se pudo enviar. Intenta de nuevo.','Could not send. Try again.')}</div>`;
-   h+=`<div class="fbfoot"><button class="btn" data-act="fbSkip" ${f.sending?'disabled':''}>${L('Omitir','Skip')}</button><button class="btn primary" data-act="fbSend" ${f.sending||!fbAny()?'disabled':''}>${f.sending?L('Enviando…','Sending…'):L('Enviar','Send')}</button></div>`;
+   h+=`<div class="fbfoot">${f.ph.length?'<span></span>':`<button class="btn" data-act="fbSkip" ${f.sending?'disabled':''}>${L('Omitir','Skip')}</button>`}<button class="btn primary" data-act="fbSend" ${f.sending||!fbAny()?'disabled':''}>${f.sending?L('Enviando…','Sending…'):L('Enviar','Send')}</button></div>`;
   }
  }
  el.innerHTML=`<div class="fbwrap"><div class="fbcard" role="dialog" aria-modal="true" aria-labelledby="fbq">${h}</div></div>`;
  if(focus){const t=el.querySelector(focus==='.fbs'?'.fbs.on, .fbs':focus);if(t)t.focus({preventScroll:true})}
 }
-const fbAny=()=>{const f=S.fb;return !!(f&&(f.q1||f.q2||f.n1.trim()||f.n2.trim()||f.t3.trim()))};
+const fbAny=()=>{const f=S.fb;return !!(f&&(f.q1||f.q2||f.n1.trim()||f.n2.trim()||f.t3.trim()||f.ph.length))};
 function fbSend(){
  const f=S.fb;if(!f||f.sending||!fbAny()||!CRED)return;
  f.sending=true;f.err=false;fbDraw('[data-act=fbSend]');
- run('pddApi',[CRED.pid,CRED.pin,'feedback',JSON.stringify({q1:f.q1,q2:f.q2,n1:f.n1,n2:f.n2,t3:f.t3,lang:S.lang,ver:FB.VER})]).then(r=>{
+ run('pddApi',[CRED.pid,CRED.pin,'feedback',JSON.stringify({q1:f.q1,q2:f.q2,n1:f.n1,n2:f.n2,t3:f.t3,photos:f.ph.map(p=>p.b64),lang:S.lang,ver:FB.VER})]).then(r=>{
   if(!S.fb)return;f.sending=false;
   if(r&&r.ok){fbSet('pdd_fb_answered',TODAY);fbSet('pdd_fb_dismiss','0');f.done=true;fbDraw('.fbx');setTimeout(()=>{if(S.fb&&S.fb.done)fbClose()},3000)}
   else{f.err=true;fbDraw('[data-act=fbSend]')}
@@ -1383,6 +1446,8 @@ const ACT={
  fbNext:()=>{const f=S.fb;if(!f)return;f.step++;fbDraw(f.step===2?'#fbt':'.fbs')},
  fbSkip:()=>{const f=S.fb;if(!f)return;if(fbAny())fbSend();else fbDismiss()},
  fbSend:()=>fbSend(),
+ fbPhoto:()=>{const i=document.getElementById('fbfile');if(i)i.click()},
+ fbRmPhoto:ds=>{const f=S.fb;if(!f)return;f.ph.splice(+ds.i,1);f.perr='';fbDraw()},
  logout:()=>logout(),
  retry:()=>{S.screen='boot';render();boot()},
  pick:ds=>{S.login.sel=ds.id;S.login.err=''},

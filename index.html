@@ -462,6 +462,7 @@ body{font-size:15px}
 .fbs.on{background:var(--leaf);color:var(--leaf-ink);border-color:var(--leaf)}
 .fbends{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);font-weight:600}
 .fbpick{font-size:14px;font-weight:700}
+.trMv{font-size:12px;padding:2px 4px;min-width:0;width:auto;max-width:96px}.mvnote{font-size:11px;margin-top:2px}
 .fbadd{min-height:36px;text-align:left;align-self:flex-start}
 .fbcard textarea{resize:vertical}
 .fbcount{font-size:12px;color:var(--muted);text-align:right}
@@ -615,7 +616,7 @@ function weekTasksGrid(days){
    s+=`<tr><th>${L('Unidades','Units')}</th>${days.map(d=>{const u=areaUnits(d,a);if(a==='REC'&&dow(d)===6){const cu=areaUnits(d,'COUNT');return `<td><span class="chip a-COUNT">${L('Conteo cíclico','Cycle count')}</span>${cu!=null?' <b>'+n0(cu)+'</b>':''}</td>`}return `<td>${so(d)?'':u!=null?'<b>'+n0(u)+'</b>':'<span class="muted">—</span>'}</td>`}).join('')}</tr>`;
    if(a==='OF'){const sp=d=>(META[d]||{}).split,cell=f=>days.map(d=>{const x=sp(d);return `<td>${sat(d)||!x?'':f(x)}</td>`}).join('');
     s+=`<tr><th>${L('Pickups','Pickups')}</th>${cell(x=>n0(x.pick))}</tr><tr><th>FedEx<br><span class="muted" style="font-size:11px">${L('unidades / pallets','units / pallets')}</span></th>${cell(x=>n0(x.fedex)+' / '+n0(x.pal))}</tr><tr><th>${L('Entregas','Deliveries')}</th>${cell(x=>n0(x.deliv))}</tr>`}
-   if(a==='REC')s+=`<tr><th>${L('Llega','Incoming')}</th>${days.map(d=>`<td>${sat(d)?'':(META[d]&&META[d].from)||''}</td>`).join('')}</tr>`;
+   if(a==='REC')s+=`<tr><th>${L('Llega','Incoming')}</th>${days.map(d=>{if(sat(d))return'<td></td>';const fr=((META[d]&&META[d].from)||'').split(' / ').filter(Boolean);return `<td>${fr.map(o=>(o==='FL'||o==='CA')&&!ro(d)?mvSel(d,o):o).join(' / ')}${mvNote(d)}</td>`}).join('')}</tr>`;
    if(a==='REC')s+=`<tr><th>${L('Puestos camión','Truck roles')}</th>${days.map(d=>{if(sat(d))return'<td></td>';const os=trOrigins(d),rs=trRoles();return `<td>${os.map(o=>`<button class="linkbtn" data-act="goDay" data-d="${d}">${o} ${rs.filter(r=>trPeople(d,o,r.id).length).length}/${rs.length}</button>`).join(' ')}</td>`}).join('')}</tr>`;
    s+=`<tr><th>${L('Hora de fin','Target end time')}</th>${days.map(d=>{const ca=(a==='REC'&&dow(d)===6)?'COUNT':a;const need=(so(d)&&ca===a)?null:areaNeed(d,ca);if(need==null)return'<td></td>';const e=estEnd(d,ca),lv=level(d,ca);return `<td class="lv-${lv}"><b>${need===0?(crewH(d,ca).length?L('Sin trabajo','No work'):'—'):(e?fT(e):L('Sin equipo','No crew'))}</b></td>`}).join('')}</tr>`;
   }
@@ -658,7 +659,7 @@ function areaCard(d,a){
  const c=crewH(d,a),need=areaNeed(d,a),units=areaUnits(d,a),e=estEnd(d,a),lv=level(d,a),m=META[d]||{};
  let h=`<div class="acard b-${a}"><div class="acard-h">${chip(a)}<span>${c.length} ${L('personas','people')}</span></div>`;
  if(units!=null)h+=`<div class="big">${n0(units)} <small>${L('unidades','units')}</small></div>`;
- if(a==='REC'&&m.from)h+=`<div class="muted">${L('Llega','Incoming')}: <b>${m.from}</b></div>`;
+ if(a==='REC'&&(m.from||m.mv||m.mf))h+=`<div class="muted">${L('Llega','Incoming')}: <b>${m.from||'—'}</b></div>${mvNote(d)}`;
  if(need!=null){h+=`<div class="kv"><span>${L('Horas necesarias','Hours needed')}</span><b>${need.toFixed(1)} h</b></div><div class="kv"><span>${L('Horas del equipo','Crew hours')}</span><b>${areaHave(d,a).toFixed(1)} h</b></div>`;
   h+=need===0?`<div class="kv"><span>${L('Estado','Status')}</span><b class="lv-${lv}">${c.length?L('Sin trabajo – mueve gente','No work – move people'):'OK'}</b></div>`:`<div class="kv"><span>${L('Fin estimado','Est. finish')}</span><b class="lv-${lv}">${e?fT(e):L('Sin equipo','No crew')}</b></div>`}
  else if((a==='OF'||a==='REC')&&!META[d])h+=`<div class="muted">${L('Pronóstico del ERP aún no disponible','ERP forecast not available yet')}</div>`;
@@ -710,6 +711,21 @@ function trOrigins(d){const f=((META[d]&&META[d].from)||'').split('/').map(x=>x.
 function trPeople(d,o,rid){return (((S.truck||{}).crew||{})[d]||[]).filter(x=>x[0]===o&&x[1]===rid).map(x=>x[2])}
 function trSet(d,o,rid,pid,on){S.truck=S.truck||{roles:[],crew:{}};const c=S.truck.crew=S.truck.crew||{},l=c[d]=c[d]||[],i=l.findIndex(x=>x[0]===o&&x[1]===rid&&x[2]===pid);
  if(on&&i<0)l.push([o,rid,pid]);if(!on&&i>=0)l.splice(i,1);op('truckCrewSet',{date:d,origin:o,role:rid,pid,on:!!on})}
+// ---- move a truck (FL / CA) to another day in the labor plan (the ERP POs stay as they are)
+const ORG=['CA','FL','HI','WA','OR','BC','AL'];
+const fDay=ds=>fD(ds,{weekday:'short',day:'numeric',month:'short'});
+function mvFrom(x){x.from=ORG.filter(o=>x.io&&x.io[o]>0).join(' / ')}
+function mvApply(f,t,o){const a=META[f],b=META[t];if(!a||!b||!a.io||!(a.io[o]>0))return;const u=a.io[o],h=u*(a.hpu||0);delete a.io[o];a.in=[a.in[0]-u,Math.max(0,a.in[1]-h)];b.io=b.io||{};b.io[o]=(b.io[o]||0)+u;b.in=[b.in[0]+u,b.in[1]+h];if(!b.hpu)b.hpu=a.hpu;mvFrom(a);mvFrom(b)}
+function truckMove(d,o,to){
+ const e=((META[d]||{}).mf||[]).find(x=>x.o===o),orig=e?e.from:d,dest=to||orig;if(!META[d]||dest===d||!META[dest])return;
+ if(e){mvApply(d,orig,o);META[orig].mv=(META[orig].mv||[]).filter(x=>x.o!==o);META[d].mf=META[d].mf.filter(x=>x.o!==o)}
+ if(dest!==orig){mvApply(orig,dest,o);(META[orig].mv=META[orig].mv||[]).push({o,to:dest});(META[dest].mf=META[dest].mf||[]).push({o,from:orig})}
+ S.truck=S.truck||{roles:[],crew:{}};const c=S.truck.crew=S.truck.crew||{};if(c[d]){const mine=c[d].filter(x=>x[0]===o);c[d]=c[d].filter(x=>x[0]!==o);if(mine.length)(c[dest]=c[dest]||[]).push(...mine)}
+ op('truckMove',{date:d,origin:o,to:to||''})}
+function mvTargets(d,o){const m=META[d]||{},e=(m.mf||[]).find(x=>x.o===o);return ALLDAYS.filter(x=>x>=TODAY&&x!==d&&(!e||x!==e.from)&&dow(x)>=1&&dow(x)<=5&&META[x]&&!(META[x].io&&META[x].io[o]>0))}
+function mvSel(d,o){const m=META[d]||{},e=(m.mf||[]).find(x=>x.o===o);
+ return `<select class="trMv" data-d="${d}" data-o="${o}" aria-label="${L('Mover','Move')} ${o}"><option value="">${o} ↔</option>${e?`<option value="back">↩ ${fDay(e.from)}</option>`:''}${mvTargets(d,o).map(x=>`<option value="${x}">→ ${fDay(x)}</option>`).join('')}</select>`}
+const mvNote=d=>{const m=META[d]||{};return (m.mv||[]).map(x=>`<div class="muted mvnote">${x.o} ${L('movido a','moved to')} ${fDay(x.to)}</div>`).join('')+(m.mf||[]).map(x=>`<div class="muted mvnote">${x.o} ${L('desde','from')} ${fDay(x.from)}</div>`).join('')};
 function truckBlock(d,ro){
  const os=trOrigins(d);if(!os.length)return '';
  const rs=trRoles(),ids0=crew(d,'REC').map(p=>p.id);let h='';
@@ -806,7 +822,7 @@ function areaBlock(d,a,ro,min){
  const ttl={OF:L('Sacar órdenes','Pull orders'),REC:L('Recibo · CT In & Out','Receiving · CT In & Out')}[a]||aL(a);
  let rows='';
  if(units!=null)rows+=`<tr><th>${L('Unidades totales','Total units')}</th><td><b>${n0(units)}</b></td></tr>`;
- if(a==='REC'&&m.from)rows+=`<tr><th>${L('Llega','Incoming')}</th><td>${m.from}</td></tr>`;
+ if(a==='REC'&&(m.from||m.mv||m.mf))rows+=`<tr><th>${L('Llega','Incoming')}</th><td>${m.from||'—'}${mvNote(d)}</td></tr>`;
  if(need!=null)rows+=`<tr><th>${L('Horas necesarias','Hours needed')}</th><td>${need.toFixed(1)} h</td></tr><tr><th>${L('Horas del equipo','Crew hours')}</th><td>${areaHave(d,a).toFixed(1)} h</td></tr><tr><th>${L('Hora de fin','Target end time')}</th><td class="lv-${lv}"><b>${need===0?(ch.length?L('Sin trabajo – mueve gente','No work – move people'):'—'):(e?fT(e):L('Sin equipo','No crew'))}</b></td></tr>`;
  else if((a==='OF'||a==='REC')&&!META[d])rows+=`<tr><th>${L('Pronóstico','Forecast')}</th><td class="muted">${L('Aún no disponible del ERP','Not available from the ERP yet')}</td></tr>`;
  const n=Math.max(min,c.length+(ro?0:1));
@@ -1523,6 +1539,7 @@ document.addEventListener('change',e=>{
  else if(cl.contains('tperson')&&e.target.value==='ALL'){const t=S.tasks.find(x=>x.id===e.target.dataset.id),ws=workingOn(t.date);if(!ws.length){toast(L('Nadie trabaja ese día.','No one is working that day.'),4000);render();return}
   t.pid=ws[0].id;op('taskUpdate',{id:t.id,pid:t.pid});ws.slice(1).forEach(q=>{const x=addTask(q.id,t.date,t.min,t.when,t.es,t.en,t.src,t.note,t.from);op('taskAdd',{id:x.id,date:x.date,pid:x.pid,min:x.min,when:x.when,es:x.es,en:x.en,src:x.src})});toast(L(`Tarea asignada a ${ws.length} personas`,`Task assigned to ${ws.length} people`));render()}
  else if(cl.contains('tperson')){const t=S.tasks.find(x=>x.id===e.target.dataset.id);if(!offGuard(e.target.value,t.date))return;t.pid=e.target.value;if(t.pid&&dow(t.date)===6&&['REST','NONE'].includes(areaOf(t.pid,t.date))){(S.assign[t.date]=S.assign[t.date]||{})[t.pid]='TASKS'}if(t.reqId){const r=S.reqs.find(x=>x.id===t.reqId);if(r)r.pid=t.pid}op('taskUpdate',{id:t.id,pid:t.pid});render()}
+ else if(cl.contains('trMv')){const v=e.target.value;if(v)truckMove(e.target.dataset.d,e.target.dataset.o,v==='back'?'':v);render()}
  else if(cl.contains('trAdd')){const v=e.target.value;if(v){trSet(e.target.dataset.d,e.target.dataset.o,e.target.dataset.r,v,true)}render()}
  else if(cl.contains('trname')){const r=S.truck.roles.find(x=>x.id===e.target.dataset.id),v=e.target.value.trim();if(r&&v){r.name=v;op('truckRoleUpdate',{id:r.id,name:v})}render()}
  else if(cl.contains('tw')){const t=S.tasks.find(x=>x.id===e.target.dataset.id);t.when=e.target.value;if(t.when==='time'&&!t.tm)t.tm=480;op('taskUpdate',{id:t.id,when:t.when,tm:t.tm||0});render()}

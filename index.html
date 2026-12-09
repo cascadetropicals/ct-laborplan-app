@@ -569,8 +569,8 @@ const ICON={
 /* ---------- MANAGER ---------- */
 function rManager(){
  const nNew=S.reqs.filter(r=>r.status==='new').length,nPend=S.off.filter(o=>o.status==='pending').length;
- const tabs=[['week',L('Semana','Week')],['day',L('Plan del día','Day plan')],['tasks',L('Tareas','Tasks'),nNew],['off',L('Tiempo libre','Time off'),nPend],['team',L('Equipo y puestos','Team & jobs')]];
- const body={week:mWeek,day:mDay,tasks:mTasks,off:mOff,team:mTeam}[S.mTab]();
+ const tabs=[['week',L('Semana','Week')],['day',L('Plan del día','Day plan')],['tasks',L('Tareas','Tasks'),nNew],['off',L('Tiempo libre','Time off'),nPend],['team',L('Equipo y puestos','Team & jobs')],['rules',L('Reglas','Rules')]];
+ const body={week:mWeek,day:mDay,tasks:mTasks,off:mOff,team:mTeam,rules:mRules}[S.mTab]();
  return `<div class="win"><div class="mgr"><nav class="side">${tabs.map(t=>`<button class="side-btn ${S.mTab===t[0]?'on':''}" data-act="mtab" data-v="${t[0]}">${t[1]}${t[2]?`<span class="badge">${t[2]}</span>`:''}</button>`).join('')}</nav><div class="mbody">${body}</div></div></div>`;
 }
 function publishCallout(){
@@ -1100,6 +1100,26 @@ function rMenu(){
 let toastT;
 function toast(msg,ms){S.toast=msg;clearTimeout(toastT);toastT=setTimeout(()=>{S.toast=null;render()},ms||2800)}
 let kT;
+/* ---------- RULES ---------- */
+const RL_DL=[['FEDEX','14:00',['FedEx de hoy: listo a las','FedEx today: done by']],['PICKUP','10:00',['Pickup de hoy: listo a las','Pickup today: done by']],['TRUCK','16:00',['Pedido para el camión de mañana: listo hoy a las','Order for tomorrow\'s truck: done today by']]];
+const RL_REC=[['FL','fixed','1','Florida'],['CA','last_resort','2','California']];
+const RL_TYPES=[['fixed',['Fijo (no se mueve)','Fixed (cannot move)']],['last_resort',['Flexible, mover solo como último recurso','Flexible, move only as a last resort']],['flexible',['Flexible','Flexible']]];
+const ruleRow=(sec,k)=>((S.rules&&S.rules.rows)||[]).find(r=>r.section===sec&&r.key===k);
+function ruleSetLocal(sec,k,a,b,c,del){
+ S.rules=S.rules||{rows:[],log:[]};const old=ruleRow(sec,k),jn=r=>r?[r.a,r.b,r.c].join(' | '):'',jo=jn(old);
+ const at=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Los_Angeles',dateStyle:'short',timeStyle:'short'}).format(new Date()),by=S.me?S.me.name:'';
+ if(del){if(!old)return;S.rules.rows=S.rules.rows.filter(r=>r!==old);S.rules.log.unshift({at,by,section:sec,key:k,old:jo,nw:'(deleted)'})}
+ else{const nw=[a,b,c].join(' | ');if(old&&jo===nw)return;if(old){old.a=a;old.b=b;old.c=c;old.by=by;old.at=at}else S.rules.rows.push({section:sec,key:k,a,b,c,by,at});S.rules.log.unshift({at,by,section:sec,key:k,old:jo||'(new)',nw})}
+ op('ruleSet',{section:sec,key:k,a,b,c,del:!!del})}
+function mRules(){
+ const R=S.rules||{rows:[],log:[]};
+ let h=`<p class="muted" style="margin:0">${L('Aquí se guardan las reglas y el playbook. Por ahora solo se guardan y se muestran; el plan todavía no actúa sobre ellas. Cada cambio queda en el historial.','Rules and playbook are kept here. For now they are only stored and shown; the plan does not act on them yet. Every change is kept in the history.')}</p>`;
+ h+=`<table class="sh"><thead><tr class="shh"><th colspan="3">${L('Horas límite de pedidos (hora del Pacífico)','Order deadlines (Pacific time)')}</th></tr><tr class="shc"><th>${L('Regla','Rule')}</th><th>${L('Hora','Time')}</th><th>${L('Activa','On')}</th></tr></thead><tbody>${RL_DL.map(([k,dt,lb])=>{const r=ruleRow('deadline',k);return `<tr data-rl data-s="deadline" data-k="${k}"><td>${L(lb[0],lb[1])}</td><td><input class="rlf" data-f="a" type="time" value="${r&&r.a?r.a:dt}"></td><td><input class="rlf" data-f="b" type="checkbox" ${!r||r.b!=='off'?'checked':''}></td></tr>`}).join('')}</tbody></table>`;
+ h+=`<div class="scroll-x"><table class="sh" style="min-width:640px;margin-top:12px"><thead><tr class="shh"><th colspan="4">${L('Recibo: reglas por origen','Receiving: rules per origin')}</th></tr><tr class="shc"><th>${L('Origen','Origin')}</th><th>${L('Tipo','Type')}</th><th>${L('Prioridad (1 = primero)','Priority (1 = first)')}</th><th>${L('Fecha límite / nota','Deadline / note')}</th></tr></thead><tbody>${RL_REC.map(([k,ty,pr,nm])=>{const r=ruleRow('receiving',k);const cur={a:r?r.a:ty,b:r?r.b:pr,c:r?r.c:''};return `<tr data-rl data-s="receiving" data-k="${k}"><td><b>${nm}</b></td><td><select class="rlf" data-f="a">${RL_TYPES.map(t=>`<option value="${t[0]}" ${cur.a===t[0]?'selected':''}>${L(t[1][0],t[1][1])}</option>`).join('')}</select></td><td><input class="rlf" data-f="b" type="number" min="1" max="9" value="${esc(cur.b)}" style="width:70px"></td><td><input class="rlf" data-f="c" maxlength="80" value="${esc(cur.c)}" placeholder="${L('Ej. el día que llega el camión','e.g. the day the truck arrives')}"></td></tr>`}).join('')}</tbody></table></div>`;
+ const pb=R.rows.filter(r=>r.section==='playbook');
+ h+=`<div class="card" style="margin-top:12px"><b>${L('Playbook (reglas escritas)','Playbook (written rules)')}</b><p class="muted" style="margin:4px 0 8px">${L('Reglas de temporada y cómo tomar ciertas decisiones, para que no dependan de la memoria de una persona.','Seasonal rules and how to make certain decisions, so they do not depend on one person\'s memory.')}</p>${pb.length?pb.map(r=>`<div class="card" data-rl data-s="playbook" data-k="${esc(r.key)}" style="margin:0 0 8px"><div class="row-between"><input class="rlf" data-f="a" maxlength="80" value="${esc(r.a)}" style="font-weight:700;flex:1" placeholder="${L('Título','Title')}"><button class="linkbtn" data-act="ruleDel" data-k="${esc(r.key)}">${L('Borrar','Delete')}</button></div><textarea class="rlf" data-f="b" rows="3" maxlength="1000" style="width:100%;margin-top:6px" placeholder="${L('Regla','Rule')}">${esc(r.b)}</textarea><input class="rlf" data-f="c" maxlength="80" value="${esc(r.c)}" style="width:100%;margin-top:6px" placeholder="${L('Temporada o nota (opcional)','Season or note (optional)')}"></div>`).join(''):`<p class="muted">${L('Aún no hay reglas escritas.','No written rules yet.')}</p>`}<form class="newreq" data-form="newrule"><label class="full">${L('Nueva regla','New rule')}<input name="a" required maxlength="80" placeholder="${L('Título, ej. No adelantar pedidos','Title, e.g. Do not pull orders ahead')}"></label><label class="full">${L('Texto','Text')}<textarea name="b" rows="3" maxlength="1000" placeholder="${L('Explica la regla y cuándo aplica','Explain the rule and when it applies')}"></textarea></label><div class="full"><button class="btn primary" type="submit">+ ${L('Agregar regla','Add rule')}</button></div></form></div>`;
+ h+=`<div class="scroll-x"><table class="sh" style="min-width:640px;margin-top:12px"><thead><tr class="shh"><th colspan="4">${L('Historial de cambios','Change history')}</th></tr><tr class="shc"><th>${L('Cuándo (Pacífico)','When (Pacific)')}</th><th>${L('Quién','Who')}</th><th>${L('Regla','Rule')}</th><th>${L('Antes → Ahora','Before → Now')}</th></tr></thead><tbody>${R.log.length?R.log.slice(0,40).map(x=>`<tr><td style="white-space:nowrap">${esc(x.at)}</td><td>${esc(x.by)}</td><td>${esc(x.section)} · ${esc(x.key)}</td><td>${esc(x.old)} → ${esc(x.nw)}</td></tr>`).join(''):`<tr><td colspan="4" class="muted">${L('Sin cambios todavía.','No changes yet.')}</td></tr>`}</tbody></table></div>`;
+ return h}
 /* ---------- AUTO PLAN ---------- */
 const AUTO_AREAS=['OF','REC','QC','WATER','COUNT'];
 const AUTO_DEF={OF:{min:1,pri:1},REC:{min:1,pri:2},QC:{min:0,pri:3},WATER:{min:0,pri:4},COUNT:{min:0,pri:5}};
@@ -1154,7 +1174,7 @@ function applyState(st){
  PM=new Proxy(base,{get:(t,k)=>t[k]||(typeof k==='string'?{id:k,name:k,dept:'',role:'member',job:'',home:'NONE',rest:[],satWork:false,sunWork:false}:undefined)});
  META=st.meta||{};JOBS=st.jobs||{};MGR=st.mgr||'Cesly';
  S.assign={};for(const d in st.schedule){S.assign[d]=Object.assign({},st.schedule[d]);for(const k in S.assign[d])if(S.assign[d][k]==='GEN')S.assign[d][k]='TASKS'}
- S.auto=st.auto||S.auto||[];S.tasks=st.tasks.map(t=>Object.assign({tm:0},t));S.off=st.off;S.reqs=st.reqs;S.recurring=st.recurring;S.truck=st.truck||{roles:[],crew:{}};S.training=st.training||S.training||[];
+ S.auto=st.auto||S.auto||[];S.rules=st.rules||S.rules||{rows:[],log:[]};S.tasks=st.tasks.map(t=>Object.assign({tm:0},t));S.off=st.off;S.reqs=st.reqs;S.recurring=st.recurring;S.truck=st.truck||{roles:[],crew:{}};S.training=st.training||S.training||[];
  S.published={};S.start={};for(const d in st.plan){S.published[d]=st.plan[d].published;S.start[d]=st.plan[d].start;if(st.plan[d].note){META[d]=META[d]||{};META[d].note=[st.plan[d].note,st.plan[d].note]}}
  S.me=st.me;S.role=st.me.role;S.pid=st.me.id;S.version=st.version;
  if(!S.dayDate||!ALLDAYS.includes(S.dayDate))S.dayDate=ALLDAYS.includes(NEXT)?NEXT:ALLDAYS[0];
@@ -1509,6 +1529,7 @@ const ACT={
  wkMore:()=>{S.wkMore=!S.wkMore},
  qaDay:ds=>{S.quick=Object.assign({},S.quick,{d:ds.d});S.qaFocus=1},
  teamTab:ds=>{S.teamTab=ds.v},
+ ruleDel:ds=>{ruleSetLocal('playbook',ds.k,'','','',true)},
  tUp:ds=>{tMove(ds.id,-1)},
  tDown:ds=>{tMove(ds.id,1)},
  rUp:ds=>{rMove(ds.id,-1)},
@@ -1548,6 +1569,7 @@ document.addEventListener('change',e=>{
  else if(cl.contains('tw')){const t=S.tasks.find(x=>x.id===e.target.dataset.id);t.when=e.target.value;if(t.when==='time'&&!t.tm)t.tm=480;op('taskUpdate',{id:t.id,when:t.when,tm:t.tm||0});render()}
  else if(cl.contains('ttm')){const t=S.tasks.find(x=>x.id===e.target.dataset.id);t.tm=+e.target.value;op('taskUpdate',{id:t.id,tm:t.tm});render()}
  else if(cl.contains('aaf')){const a=e.target.dataset.a,f=e.target.dataset.f,r=autoArea(a);const v=e.target.value===''?null:Math.max(0,+e.target.value);if(f==='min')r.min=v===null?0:v;else if(f==='max')r.max=v;else r.pri=v===null?r.pri:v;autoSetLocal('area',a,r.min,r.max===null?'':r.max,r.pri);render()}
+ else if(cl.contains('rlf')){const box=e.target.closest('[data-rl]'),g=f=>{const el=box.querySelector('[data-f="'+f+'"]');return el?(el.type==='checkbox'?(el.checked?'on':'off'):el.value.trim()):''};if(box.dataset.s==='deadline'&&!g('a')){render();return}ruleSetLocal(box.dataset.s,box.dataset.k,g('a'),g('b'),g('c'));render()}
  else if(cl.contains('apc')){const p=e.target.dataset.p,a=e.target.dataset.a,on=e.target.checked;autoPersonSave(p,r=>{r.can=on?r.can.concat([a]):r.can.filter(x=>x!==a)});render()}
  else if(cl.contains('apf')){const v=e.target.value;autoPersonSave(e.target.dataset.p,r=>{r.fixed=v});render()}
  else if(id==='wk-sel'){S.week=+e.target.value;render()}
@@ -1566,6 +1588,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('submit',e=>{
  e.preventDefault();const f=e.target,k=f.dataset.form;
  if(k==='pin'){doLogin(S.login.sel,f.pin.value);return}
+ if(k==='newrule'){const a=f.a.value.trim();if(!a)return;ruleSetLocal('playbook','p'+Date.now().toString(36),a,f.b.value.trim(),'');render();return}
  if(k==='wreq'){const r=S.reqs.find(x=>x.id===f.dataset.id);const pid=f.p.value,d=f.d.value;if(!pid){toast(L('Elige una persona','Pick a person'),3000);return}if(!offGuard(pid,d))return;const t=addTask(pid,d,r.est,'during',r.es,r.en,'req','',r.from);t.reqId=r.id;Object.assign(r,{status:'assigned',pid,date:d});op('reqAssign',{id:r.id,pid,date:d,min:r.est,when:'during',note:'',taskId:t.id});toast(L(`Asignada a ${PM[pid].name} · ${dShort(d)}`,`Assigned to ${PM[pid].name} · ${dShort(d)}`))}
  else if(k==='alloc'){const r=S.reqs.find(x=>x.id===f.dataset.id);const pid=f.p.value,d=f.d.value,m=+f.m.value||r.est,note=f.n.value.trim();if(!offGuard(pid,d))return;const t=addTask(pid,d,m,f.w.value,r.es,r.en,'req',note,r.from);t.reqId=r.id;Object.assign(r,{status:'assigned',pid,date:d});S.openTask=null;op('reqAssign',{id:r.id,pid,date:d,min:m,when:f.w.value,note,taskId:t.id});toast(L(`Asignada a ${PM[pid].name} · ${dShort(d)} · ${m} min`,`Assigned to ${PM[pid].name} · ${dShort(d)} · ${m} min`))}
  else if(k==='newreq'){const desc=f.desc.value.trim();if(!desc)return;const q={id:rid('r'),from:f.from.value.trim()||'—',team:f.team.value,pri:+f.pri.value,due:f.due.value||addDays(TODAY,3),est:+f.est.value||30,loc:f.loc.value.trim(),es:desc,en:desc,status:'new'};S.reqs.push(q);op('reqAdd',q);S.newReq=false;S.taskFilter='new';toast(L('Solicitud recibida · está en Nuevas','Request received · it\'s under New'))}

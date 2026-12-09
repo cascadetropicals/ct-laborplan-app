@@ -524,7 +524,8 @@ function setArea(d,pid,a){(S.assign[d]=S.assign[d]||{})[pid]=a;op('setArea',{dat
 
 function genRule(r,from){for(const d of ALLDAYS){if(d<from||!r.days.includes(dow(d)))continue;if(r.pid==='ALL'){for(const q of P){if(['REST','VAC','NONE'].includes(areaOf(q.id,d)))continue;const t=addTask(q.id,d,r.min,r.when,r.es,r.en,'rec','','',false);t.recId=r.id;t.sort=r.sort||0;t.tm=r.tm||0}continue}const ok=r.pid&&!['REST','VAC'].includes(areaOf(r.pid,d));if(!ok&&d<TODAY)continue;const t=addTask(ok?r.pid:'',d,r.min,r.when,r.es,r.en,'rec','','',d<TODAY);t.recId=r.id;t.sort=r.sort||0;t.tm=r.tm||0}}
 function regen(r){S.tasks=S.tasks.filter(t=>!(t.recId===r.id&&t.date>TODAY));genRule(r,addDays(TODAY,1))}
-const unscheduled=d=>P.filter(p=>{const a=areaOf(p.id,d);return a==='NONE'||(a==='TASKS'&&!dayTasks(p.id,d).length)});
+const unscheduled=d=>P.filter(p=>{const a=areaOf(p.id,d);return (a==='NONE'&&!dayTasks(p.id,d).length)||(a==='TASKS'&&!dayTasks(p.id,d).length)});
+const effArea=(pid,d)=>{const a=areaOf(pid,d);return a==='NONE'&&dayTasks(pid,d).length?'TASKS':a};
 const covers=(o,d)=>d>=o.start&&d<=(o.end||o.start);
 function areaOf(pid,d){if(!PM[pid]||!P.some(x=>x.id===pid))return'NONE';if(S.off.some(o=>o.pid===pid&&o.status==='approved'&&!PARTIAL.includes(o.type)&&covers(o,d)))return'VAC';return S.assign[d]?(S.assign[d][pid]||'NONE'):defArea(PM[pid],d)}
 const pendingOn=(pid,d)=>S.off.some(o=>o.pid===pid&&o.status==='pending'&&covers(o,d));
@@ -628,7 +629,7 @@ function weekTasksGrid(days){
  h+=areaSec('WATER',aL('WATER'),nn('WATER',1));
  h+=sec(L('Sin programar','Nothing scheduled'),`<span class="shcount">${L('Toca un nombre para darle un área o descanso','Tap a name to give them an area or a day off')}</span>`);
  h+=`<tr class="unsrow"><th>${L('Personas','People')}</th>${days.map(d=>{const u=unscheduled(d);return `<td>${u.length?`<div class="unsch">${u.map(p=>`<button class="nmb" data-act="cell" data-p="${p.id}" data-d="${d}" ${ro(d)?'disabled':''}>${p.name}${dayTasks(p.id,d).length?` <small>(${L('tiene tarea','has a task')})</small>`:''}</button>`).join('')}</div>`:`<span class="lv-good"><b>✓ ${L('Todos programados','All scheduled')}</b></span>`}</td>`}).join('')}</tr>`;
- h+=`<tr><th>${L('Trabajando','Working')}</th>${days.map(d=>`<td><b>${P.filter(p=>!['REST','VAC','NONE'].includes(areaOf(p.id,d))).length}</b> / ${P.length}</td>`).join('')}</tr>`;
+ h+=`<tr><th>${L('Trabajando','Working')}</th>${days.map(d=>`<td><b>${P.filter(p=>!['REST','VAC','NONE'].includes(effArea(p.id,d))).length}</b> / ${P.length}</td>`).join('')}</tr>`;
  return h+`</tbody></table></div>`;
 }
 function cellHTML(p,d){
@@ -700,7 +701,7 @@ function offGuard(pid,d){const w=pid?offWhy(pid,d):'';if(!w)return true;
  toast(L(`${PM[pid].name} está ${w==='VAC'?'de vacaciones':'libre'} el ${dShort(d)} y no se le puede asignar una tarea.`,`${PM[pid].name} is ${w==='VAC'?'on vacation':'off'} on ${dShort(d)} and cannot be assigned to a task.`),5500);render();return false}
 function personOpts(d,cur,blank,short){
  let o=`<option value="">${blank}</option><option value="ALL">★ ${L('Todos los que trabajan','All working')}</option>`;
- for(const p of P){const a=areaOf(p.id,d),ol=offLabel(p.id,d);o+=`<option value="${p.id}" ${p.id===cur?'selected':''}>${p.name}${ol||(short?(['REST','NONE'].includes(a)?' ('+aS(a).toLowerCase()+')':''):' · '+aS(a))}</option>`}
+ for(const p of P){const a=effArea(p.id,d),ol=offLabel(p.id,d);o+=`<option value="${p.id}" ${p.id===cur?'selected':''}>${p.name}${ol||(short?(['REST','NONE'].includes(a)?' ('+aS(a).toLowerCase()+')':''):' · '+aS(a))}</option>`}
  return o;
 }
 // ---- truck roles (Receiving, FL / CA)

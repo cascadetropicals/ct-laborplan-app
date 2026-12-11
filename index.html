@@ -206,6 +206,14 @@ input,select,textarea{border:1px solid var(--line);border-radius:8px;background:
 .wreq .addtask input[type=date]{width:160px;flex:0 0 auto}.wreq .addtask select.wwhen{width:170px;min-width:0!important;flex:0 0 auto}.wreq .addtask .tmpick select{width:110px}.wreq .addtask .btn{flex:0 0 auto}
 input[type=date],input[type=time]{accent-color:var(--leaf);font-family:var(--body)}
 input[type=date]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.8}
+.dpop{position:fixed;z-index:9999;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.28);padding:10px;width:288px;font-family:var(--body)}
+.dpop .dh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.dpop .dh b{font-family:var(--display);font-size:18px}
+.dpop .dh button{width:36px;height:36px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:8px;font-size:18px;cursor:pointer}
+.dpop .dg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}.dpop .dw{font-size:11px;font-weight:700;color:var(--muted);text-align:center;padding:4px 0;text-transform:uppercase}
+.dpop .dd{height:36px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:600 14px var(--body);cursor:pointer}
+.dpop .dd:hover:not(:disabled){background:var(--surface-2);outline:1px solid var(--line)}.dpop .dd.td{outline:2px solid var(--leaf)}.dpop .dd.sel{background:var(--leaf);color:var(--leaf-ink)}
+.dpop .dd:disabled{color:var(--muted);opacity:.35;cursor:default}.dpop .df{display:flex;justify-content:space-between;margin-top:6px}.dpop .df button{border:0;background:transparent;color:var(--leaf);font:700 13px var(--body);cursor:pointer;padding:6px}
+
 .help{grid-column:1/-1;font-size:13px}
 .newreq{border:2px solid var(--tag);border-radius:10px;padding:14px;background:var(--surface);display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .newreq .full{grid-column:1/-1}
@@ -1695,6 +1703,32 @@ document.addEventListener('submit',e=>{
 window.addEventListener('scroll',()=>{if(S.menu&&Math.abs(scrollY-(S.menu.sy??scrollY))>60){S.menu=null;rMenu()}},{passive:true});
 window.addEventListener('resize',()=>{if(S.menu){S.menu=null;rMenu()}});
 window.addEventListener('beforeunload',e=>{if(Q.length){e.preventDefault();e.returnValue=''}});
+
+/* ---- app-styled date picker (replaces the browser popup on every date input) ---- */
+let DP=null;
+function dpClose(){if(DP){DP.el.remove();DP=null}}
+function dpDraw(){
+ const {el,inp}=DP,[y,mo]=DP.m.split('-').map(Number),first=new Date(y,mo-1,1),lead=first.getDay(),dim=new Date(y,mo,0).getDate();
+ const mn=inp.min||'',mx=inp.max||'',cur=inp.value;
+ const mname=(x=>x.charAt(0).toUpperCase()+x.slice(1))(new Intl.DateTimeFormat(loc(),{month:'long',year:'numeric'}).format(first)).replace(' De ',' de ');
+ const wds=[0,1,2,3,4,5,6].map(i=>new Intl.DateTimeFormat(loc(),{weekday:'narrow'}).format(new Date(2026,9,11+i)));
+ let c='';for(let i=0;i<lead;i++)c+='<span></span>';
+ for(let d=1;d<=dim;d++){const ds=y+'-'+pad(mo)+'-'+pad(d),off=(mn&&ds<mn)||(mx&&ds>mx);c+=`<button type="button" class="dd ${ds===TODAY?'td':''} ${ds===cur?'sel':''}" data-dp="${ds}" ${off?'disabled':''}>${d}</button>`}
+ el.innerHTML=`<div class="dh"><button type="button" data-dpm="-1" aria-label="prev">‹</button><b>${mname}</b><button type="button" data-dpm="1" aria-label="next">›</button></div><div class="dg">${wds.map(w=>`<span class="dw">${w}</span>`).join('')}${c}</div><div class="df"><button type="button" data-dpt="1">${L('Hoy','Today')}</button><button type="button" data-dpx="1">${L('Cerrar','Close')}</button></div>`;
+}
+function dpOpen(inp){
+ dpClose();const el=document.createElement('div');el.className='dpop';document.body.appendChild(el);
+ DP={el,inp,m:(inp.value||TODAY).slice(0,7)};dpDraw();
+ const r=inp.getBoundingClientRect(),w=288,h=el.offsetHeight;let x=Math.min(Math.max(8,r.left),innerWidth-w-8),yy=r.bottom+6;if(yy+h>innerHeight-8)yy=Math.max(8,r.top-h-6);
+ el.style.left=x+'px';el.style.top=yy+'px';
+}
+function dpSet(ds){const inp=DP.inp;inp.value=ds;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));dpClose()}
+document.addEventListener('mousedown',e=>{const i=e.target.closest&&e.target.closest('input[type=date]');if(i&&!i.disabled&&!i.readOnly){e.preventDefault();i.focus();dpOpen(i);return}if(DP&&!e.target.closest('.dpop'))dpClose()},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')dpClose();const i=e.target;if(i&&i.matches&&i.matches('input[type=date]')&&(e.key==='Enter'||e.key===' ')&&!DP){e.preventDefault();dpOpen(i)}});
+document.addEventListener('click',e=>{if(!DP)return;const t=e.target.closest&&e.target.closest('[data-dp],[data-dpm],[data-dpt],[data-dpx]');if(!t)return;e.stopPropagation();
+ if(t.dataset.dp)dpSet(t.dataset.dp);else if(t.dataset.dpm){const [y,m]=DP.m.split('-').map(Number),n=new Date(y,m-1+ +t.dataset.dpm,1);DP.m=n.getFullYear()+'-'+pad(n.getMonth()+1);dpDraw()}
+ else if(t.dataset.dpt){const mn=DP.inp.min,mx=DP.inp.max;if((!mn||TODAY>=mn)&&(!mx||TODAY<=mx))dpSet(TODAY);else dpClose()}else dpClose()},true);
+window.addEventListener('scroll',()=>{if(DP)dpClose()},{passive:true,capture:true});
 boot();
 })();
 

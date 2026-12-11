@@ -203,6 +203,9 @@ details.msgs summary{font-weight:700;cursor:pointer}
 label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
 input,select,textarea{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:8px 10px;font-size:15px;color:var(--ink);min-width:0;width:100%}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wreq .addtask input[type=date]{width:160px;flex:0 0 auto}.wreq .addtask select.wwhen{width:170px;min-width:0!important;flex:0 0 auto}.wreq .addtask .tmpick select{width:110px}.wreq .addtask .btn{flex:0 0 auto}
+input[type=date],input[type=time]{accent-color:var(--leaf);font-family:var(--body)}
+input[type=date]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.8}
 .help{grid-column:1/-1;font-size:13px}
 .newreq{border:2px solid var(--tag);border-radius:10px;padding:14px;background:var(--surface);display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .newreq .full{grid-column:1/-1}
@@ -259,6 +262,7 @@ input,select,textarea{border:1px solid var(--line);border-radius:8px;background:
 .crew-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .crew-h b{font-size:16px}
 .crew .task{background:var(--surface-2);padding:8px 10px;margin-bottom:4px}
+.updb{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--warn-bg);color:var(--warn);font-weight:700;font-size:14px;border-radius:10px;padding:8px 12px;margin:0 0 10px}.updm{display:block;font-size:11px;font-weight:700;color:var(--warn)}
 .draft{background:var(--warn-bg);color:var(--warn);font-weight:700;font-size:13px;border-radius:8px;padding:6px 10px}
 .mini{width:100%;font-size:12px}
 .mini th,.mini td{border-bottom:1px solid var(--line);padding:5px 3px;text-align:center}
@@ -487,8 +491,9 @@ body{font-size:15px}
 'use strict';
 /* When the page is hosted on GitHub Pages, paste the Apps Script web app URL (ends in /exec) here. Inside Apps Script this is not used. */
 const APP_URL='https://script.google.com/macros/s/AKfycby8jjQAQehS6LnHL4vCZUqat8JtBfK7T0olfIq0fS7Ss6Xib5UKAoRhSmxAGJuAym5e/exec';
-let TODAY='',NEXT='',NOW0=0,NOWAT=Date.now(),SHIFT=450,WEEKS=[],WEEKDAYS=[],ALLDAYS=[],P=[],PM={},META={},JOBS={},MGR='Cesly',CRED=null;
+let TODAY='',NEXT='',NOW0=0,NOWAT=Date.now(),SHIFT=450,WEEKS=[],WEEKDAYS=[],ALLDAYS=[],P=[],PX=[],PM={},META={},JOBS={},MGR='Cesly',CRED=null;
 const nowMin=()=>Math.min(1439,NOW0+Math.floor((Date.now()-NOWAT)/60000));
+const offFocus=()=>setTimeout(()=>{const el=document.getElementById('moff-ed');if(el)el.scrollIntoView({block:'center',behavior:'smooth'})},50);
 const rid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 const pad=n=>String(n).padStart(2,'0');
@@ -505,6 +510,7 @@ const ord=n=>{const v=n%100;return n+(v>=11&&v<=13?'th':({1:'st',2:'nd',3:'rd'})
 const dNum=ds=>S.lang==='es'?String(parse(ds).getDate()):ord(parse(ds).getDate());
 const dLong=ds=>S.lang==='es'?fD(ds,{weekday:'long',day:'numeric',month:'long'}):fD(ds,{weekday:'long'})+', '+fD(ds,{month:'long'})+' '+dNum(ds);
 const dShort=ds=>fD(ds,{weekday:'short'}).replace('.','')+' '+dNum(ds);
+const dWMD=ds=>ds?fD(ds,{weekday:'short'}).replace('.','')+' '+dMD(ds)+(ds.slice(0,4)!==TODAY.slice(0,4)?' '+ds.slice(0,4):''):'—';
 const dMD=ds=>ds?(S.lang==='es'?fD(ds,{day:'numeric',month:'short'}):fD(ds,{month:'short'})+' '+dNum(ds)):'—';
 const n0=x=>Number(x).toLocaleString('en-US');
 function fT(min){let h=Math.floor(min/60),m=Math.round(min-h*60);if(m===60){h++;m=0}const ap=h>=12?'PM':'AM';return (((h+11)%12)+1)+':'+pad(m)+' '+ap}
@@ -518,27 +524,33 @@ const chip=a=>`<span class="chip a-${a}">${aS(a)}</span>`;
 const roleLabel=p=>p.role==='lead'?L(p.dept==='REC'?'Líder Recibo':'Líder OF',p.dept==='REC'?'Receiving lead':'OF lead'):L(p.dept==='REC'?'Equipo Recibo':'Equipo OF',p.dept==='REC'?'Receiving':'OF');
 const EMPTYJ={t:'—',p:'',r:[],g:[],to:'—'};
 const jt=(id,lg)=>((JOBS[id]||{})[lg]||EMPTYJ).t;
-function defArea(p,d){const w=dow(d);if((p.rest||[]).includes(w))return'REST';if(w===6)return p.satWork?'TASKS':'REST';if(w===0)return p.sunWork?'TASKS':'REST';return p.home||'NONE'}
+function defArea(p,d){const w=dow(d);if((p.rest||[]).includes(w))return'REST';if(p.role==='manager')return'NONE';if(w===6)return p.satWork?'TASKS':'REST';if(w===0)return p.sunWork?'TASKS':'REST';return p.home||'NONE'}
 const tonly=d=>dow(d)===6||dow(d)===0;
 function addTask(pid,date,min,when,es,en,src,note,from,done){const t={id:rid('t'),pid,date,min,when,es,en,src:src||'rutina',note:note||'',from:from||'',done:!!done,sort:0,tm:0};S.tasks.push(t);return t}
 function setArea(d,pid,a){(S.assign[d]=S.assign[d]||{})[pid]=a;op('setArea',{date:d,pid,area:a})}
 
 function genRule(r,from){for(const d of ALLDAYS){if(d<from||!r.days.includes(dow(d)))continue;if(r.pid==='ALL'){for(const q of P){if(['REST','VAC','NONE'].includes(areaOf(q.id,d)))continue;const t=addTask(q.id,d,r.min,r.when,r.es,r.en,'rec','','',false);t.recId=r.id;t.sort=r.sort||0;t.tm=r.tm||0}continue}const ok=r.pid&&!['REST','VAC'].includes(areaOf(r.pid,d));if(!ok&&d<TODAY)continue;const t=addTask(ok?r.pid:'',d,r.min,r.when,r.es,r.en,'rec','','',d<TODAY);t.recId=r.id;t.sort=r.sort||0;t.tm=r.tm||0}}
 function regen(r){S.tasks=S.tasks.filter(t=>!(t.recId===r.id&&t.date>TODAY));genRule(r,addDays(TODAY,1))}
-const unscheduled=d=>P.filter(p=>{const a=areaOf(p.id,d);return (a==='NONE'&&!dayTasks(p.id,d).length)||(a==='TASKS'&&!dayTasks(p.id,d).length)});
+const unscheduled=d=>P.filter(p=>{const a=areaOf(p.id,d);if(a==='TASKS'&&noRiego(d)&&p.home==='WATER')return false;return (a==='NONE'&&!dayTasks(p.id,d).length)||(a==='TASKS'&&!dayTasks(p.id,d).length)});
 const effArea=(pid,d)=>{const a=areaOf(pid,d);return a==='NONE'&&dayTasks(pid,d).length?'TASKS':a};
 // Margarito's tasks (cleaning etc.) get their own section in the Week view and the Day plan; his hours still count like any other task
 const OWN_PID='margarito',ownSec=t=>t.pid===OWN_PID&&!!PM[OWN_PID],ownTitle=()=>L('Margarito – Limpieza','Margarito – Cleaning');
 const covers=(o,d)=>d>=o.start&&d<=(o.end||o.start);
-function areaOf(pid,d){if(!PM[pid]||!P.some(x=>x.id===pid))return'NONE';if(S.off.some(o=>o.pid===pid&&o.status==='approved'&&!PARTIAL.includes(o.type)&&covers(o,d)))return'VAC';return S.assign[d]?(S.assign[d][pid]||'NONE'):defArea(PM[pid],d)}
+function areaOf(pid,d){if(!PM[pid]||!PX.some(x=>x.id===pid))return'NONE';if(S.off.some(o=>o.pid===pid&&o.status==='approved'&&!PARTIAL.includes(o.type)&&covers(o,d)))return'VAC';return S.assign[d]?(S.assign[d][pid]||'NONE'):defArea(PM[pid],d)}
 const pendingOn=(pid,d)=>S.off.some(o=>o.pid===pid&&o.status==='pending'&&covers(o,d));
 const dayTasks=(pid,d)=>S.tasks.filter(t=>t.pid===pid&&t.date===d).sort((a,b)=>(a.sort||0)-(b.sort||0)||(a.tm||0)-(b.tm||0));
 const taskMin=(pid,d)=>dayTasks(pid,d).reduce((s,t)=>s+t.min,0);
 const startOf=d=>S.start[d]||420;
 const isPub=d=>d<=TODAY||!!S.published[d];
+const PLANOPS=['setArea','setStart','taskAdd','taskUpdate','taskRemove','reqAssign','reqUnassign','truckCrewSet','truckMove','setNote'];
+const chgAt=d=>(S.chg&&S.chg[d])||'';
+function chgTxt(c){const m=/(\d{4}-\d\d-\d\d)[ T](\d+):(\d+)/.exec(c||'');if(!m)return'';const t=fT(+m[2]*60+ +m[3]);return m[1]===TODAY?t:dShort(m[1])+' '+t}
+function seenGet(pid,d){try{return localStorage.getItem('pdd_seen_'+pid+'_'+d)||''}catch(e){return''}}
+function updBanner(pid,d){const c=chgAt(d);if(!c||d<TODAY||!isPub(d)||seenGet(pid,d)===c)return'';return `<div class="updb"><span>${L('Plan actualizado a las','Plan updated at')} ${chgTxt(c)}</span><button class="btn sm" data-act="seenUpd" data-p="${pid}" data-d="${d}">${L('Entendido','Got it')}</button></div>`}
+const updMark=d=>{const c=chgAt(d);return c&&d>=TODAY&&S.published[d]?`<span class="updm">${L('Actualizado','Updated')} ${chgTxt(c)}</span>`:''}
 function status(d){if(d<TODAY)return'done';if(d===TODAY||S.published[d])return'published';if(d===NEXT)return'ready';return'draft'}
 const stLabel=st=>({done:L('Completado','Done'),published:L('Publicado','Published'),ready:L('Por publicar','To publish'),draft:L('Borrador','Draft')})[st];
-const crew=(d,a)=>P.filter(p=>areaOf(p.id,d)===a);
+const crew=(d,a)=>PX.filter(p=>areaOf(p.id,d)===a);
 const NOR='__noriego',noRiego=d=>((S.assign[d]||{})[NOR])==='WATER',wcrew=d=>(noRiego(d)?[{id:NOR,name:'No Riego'}]:[]).concat(crew(d,'WATER'));
 const crewH=(d,a)=>a==='OF'?crew(d,'OF').concat(crew(d,'QC')):crew(d,a);
 const areaHave=(d,a)=>crewH(d,a).reduce((s,p)=>s+Math.max(0,SHIFT-(a==='WATER'?0:taskMin(p.id,d)))/60,0);
@@ -595,7 +607,7 @@ function weekTasksGrid(days){
  const ro=d=>d<TODAY,sat=d=>tonly(d),wd=days.filter(d=>!sat(d));
  const sec=(t,extra)=>`<tr class="shh"><th colspan="8">${t}${extra||''}</th></tr>`;
  const nmList=arr=>arr.map(p=>`<span class="nm">${p.name}</span>`).join('');
- let h=genBar(days)+quickBar(days)+reqStrip(days)+`<div class="scroll-x" data-keep="wk"><table class="sh wk"><thead><tr class="shc"><th></th>${days.map(d=>{const st=status(d);return `<th><button class="dayhead ${d===TODAY?'today':''}" data-act="goDay" data-d="${d}"><span class="dname">${dShort(d)}</span><span class="pill st-${st}">${stLabel(st)}</span><span class="dstart">${L('Entrada','Start')} ${fT(startOf(d))}</span></button></th>`}).join('')}</tr></thead><tbody>`;
+ let h=genBar(days)+quickBar(days)+reqStrip(days)+`<div class="scroll-x" data-keep="wk"><table class="sh wk"><thead><tr class="shc"><th></th>${days.map(d=>{const st=status(d);return `<th><button class="dayhead ${d===TODAY?'today':''}" data-act="goDay" data-d="${d}"><span class="dname">${dShort(d)}</span><span class="pill st-${st}">${stLabel(st)}</span><span class="dstart">${L('Entrada','Start')} ${fT(startOf(d))}</span>${updMark(d)}</button></th>`}).join('')}</tr></thead><tbody>`;
  h+=`<tr><th>${L('Fuera','Out')}</th>${days.map(d=>{const v=P.filter(p=>areaOf(p.id,d)==='VAC'),r=sat(d)?[]:P.filter(p=>areaOf(p.id,d)==='REST'),pe=P.filter(p=>pendingOn(p.id,d)&&areaOf(p.id,d)!=='VAC');return `<td><div class="outcell">${v.map(p=>`<span class="chip a-VAC">${p.name}</span>`).join('')}${r.map(p=>`<span class="chip a-REST">${p.name}</span>`).join('')}${pe.map(p=>`<span class="chip pendc">${p.name} ?</span>`).join('')}${partChips(d)}${sat(d)?`<span class="muted" style="font-size:12px">${L('Sin tarea = descansa','No task = off')}</span>`:(!v.length&&!r.length&&!pe.length&&!partChips(d)?'<span class="muted">—</span>':'')}</div></td>`}).join('')}</tr>`;
  const ts=S.tasks.filter(t=>days.includes(t.date));
  const own=ts.filter(ownSec),oth=ts.filter(t=>!ownSec(t)),one=oth.filter(t=>!t.recId),rec=oth.filter(t=>t.recId);
@@ -649,7 +661,7 @@ function mDay(){
  ${st!=='done'&&!S.published[d]&&d>=TODAY?`<button class="btn primary" data-act="genPlan">${L('Generar plan','Generate plan')}</button>`:''}
  ${d===NEXT&&!S.published[d]?`<button class="btn primary" data-act="publish">${L('Publicar plan','Publish plan')}</button>`:''}</div></div>`;
  if(st==='draft')h+=`<p class="muted" style="margin:0">${L('Borrador. Se publica el día anterior, después de tu revisión.','Draft. It gets published the day before, after your review.')}</p>`;
- if(st==='published'&&d>TODAY)h+=`<p class="muted lv-good" style="margin:0">${L('Publicado. El equipo ya lo ve en su teléfono y en el kiosko.','Published. The team can see it on their phones and the kiosk.')}</p>`;
+ if(st==='published'&&d>TODAY)h+=`<p class="muted lv-good" style="margin:0">${L('Publicado. El equipo ya lo ve en su teléfono y en el kiosko.','Published. The team can see it on their phones and the kiosk.')}${chgAt(d)?` <b class="lv-warn">${L('Actualizado a las','Updated at')} ${chgTxt(chgAt(d))}. ${L('Quien ya lo vio verá un aviso amarillo.','Anyone who saw it earlier gets a yellow notice.')}</b>`:''}</p>`;
  if(st!=='done')h+=`<label style="max-width:560px">${L('Nota del día (la ve el equipo)','Day note (the team sees it)')}<input id="dayNote" maxlength="300" value="${esc(m.note?m.note[0]:'')}" placeholder="${L('Ej. Junta Lean 9:10 AM','e.g. Lean meeting 9:10 AM')}"></label>`;
  if(m.note)h+=`<div class="callout" style="background:var(--surface-2);border-color:var(--line)"><div><b>${L('Nota del día','Day note')}: ${L(m.note[0],m.note[1])}</b></div></div>`;
  h+=sheetView(d,st);
@@ -685,7 +697,7 @@ function genBar(days){return days.some(d=>d>=TODAY&&!S.published[d])?`<div style
 function reqStrip(days){
  const nr=S.reqs.filter(r=>r.status==='new').sort((a,b)=>a.pri-b.pri||(a.due||'9999').localeCompare(b.due||'9999'));
  const ds=planDays(days);if(!nr.length||!ds.length)return '';
- return `<div class="card" style="margin:0 0 10px"><b>${L('Solicitudes pendientes','Pending requests')} (${nr.length})</b><div class="reqs">${nr.map(r=>{const d0=ds.includes(r.due)?r.due:(ds.includes(NEXT)?NEXT:ds[0]);return `<form class="req wreq" data-form="wreq" data-id="${r.id}" style="grid-template-columns:auto minmax(0,1fr)"><div class="pri pri${r.pri}">P${r.pri}</div><div><h4>${esc(L(r.es,r.en))}</h4><div class="meta"><span>${L('De','From')}: <b>${esc(r.from)}</b> · ${esc(r.team)}</span><span>${L('Para','Due')}: <b>${dMD(r.due)}</b></span><span>${r.est} min</span></div><div class="addtask" style="margin-top:6px;flex-wrap:wrap"><select name="p" aria-label="person">${personOpts(d0,'','— '+L('Persona','Person')+' —').replace(/<option value="ALL">[^<]*<\/option>/,'')}</select>${dateIn(calDays(),d0)}<select name="w" class="wwhen" aria-label="when" style="min-width:150px">${WHENS.map(w=>`<option value="${w}" ${w==='during'?'selected':''}>${whenL(w)}</option>`).join('')}</select><span class="tmpick" style="display:none">${timeSel('',480,'name="tm"')}</span><button class="btn primary sm">${L('Asignar','Assign')}</button><button type="button" class="btn sm ghost" data-act="reqClose" data-id="${r.id}">${L('Marcar hecha','Mark as done')}</button></div></div></form>`}).join('')}</div></div>`;
+ return `<div class="card" style="margin:0 0 10px"><b>${L('Solicitudes pendientes','Pending requests')} (${nr.length})</b><div class="reqs">${nr.map(r=>{const d0=ds.includes(r.due)?r.due:(ds.includes(NEXT)?NEXT:ds[0]);return `<form class="req wreq" data-form="wreq" data-id="${r.id}" style="grid-template-columns:auto minmax(0,1fr)"><div class="pri pri${r.pri}">P${r.pri}</div><div><h4>${esc(L(r.es,r.en))}</h4><div class="meta"><span>${L('De','From')}: <b>${esc(r.from)}</b> · ${esc(r.team)}</span><span>${L('Para','Due')}: <b>${dMD(r.due)}</b></span><span>${r.est} min</span></div><div class="addtask" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><select name="p" aria-label="person" style="flex:1 1 180px;min-width:160px">${personOpts(d0,'','— '+L('Persona','Person')+' —').replace(/<option value="ALL">[^<]*<\/option>/,'')}</select>${dateIn(calDays(),d0)}<select name="w" class="wwhen" aria-label="when" style="min-width:150px">${WHENS.map(w=>`<option value="${w}" ${w==='during'?'selected':''}>${whenL(w)}</option>`).join('')}</select><span class="tmpick" style="display:none">${timeSel('',480,'name="tm"')}</span><button class="btn primary sm">${L('Asignar','Assign')}</button><button type="button" class="btn sm ghost" data-act="reqClose" data-id="${r.id}">${L('Marcar hecha','Mark as done')}</button></div></div></form>`}).join('')}</div></div>`;
 }
 function planDays(days){const lim=addDays(TODAY,28);const all=WEEKDAYS.flat?WEEKDAYS.flat():[].concat(...WEEKDAYS);return all.filter(d=>d>=TODAY&&(d<=lim||days.includes(d)))}
 const dLbl=d=>dShort(d)+' '+fD(d,{month:'short'});
@@ -824,9 +836,11 @@ function areaBlock(d,a,ro,min){
  const c=a==='WATER'?wcrew(d):crew(d,a),ch=crewH(d,a),need=areaNeed(d,a),units=areaUnits(d,a),e=estEnd(d,a),lv=level(d,a),m=META[d]||{};
  const ttl={OF:L('Sacar órdenes','Pull orders'),REC:L('Recibo · CT In & Out','Receiving · CT In & Out')}[a]||aL(a);
  let rows='';
- if(units!=null)rows+=`<tr><th>${L('Unidades totales','Total units')}</th><td><b>${n0(units)}</b></td></tr>`;
+ if(a==='COUNT'){rows+=`<tr><th>${L('Unidades','Units')}</th><td><b>${units!=null?n0(units):'—'}</b></td></tr><tr><th>${L('Meta de hora de fin','End-time goal')}</th><td class="lv-${lv}"><b>${e?fT(e):'—'}</b></td></tr>`}
+ else if(units!=null)rows+=`<tr><th>${L('Unidades totales','Total units')}</th><td><b>${n0(units)}</b></td></tr>`;
  if(a==='REC'&&(m.from||m.mv||m.mf))rows+=`<tr><th>${L('Llega','Incoming')}</th><td>${m.from||'—'}${mvNote(d)}</td></tr>`;
- if(need!=null)rows+=`<tr><th>${L('Horas necesarias','Hours needed')}</th><td>${need.toFixed(1)} h</td></tr><tr><th>${L('Horas del equipo','Crew hours')}</th><td>${areaHave(d,a).toFixed(1)} h</td></tr><tr><th>${L('Hora de fin','Target end time')}</th><td class="lv-${lv}"><b>${need===0?(ch.length?L('Sin trabajo – mueve gente','No work – move people'):'—'):(e?fT(e):L('Sin equipo','No crew'))}</b></td></tr>`;
+ if(a==='COUNT'){}
+ else if(need!=null)rows+=`<tr><th>${L('Horas necesarias','Hours needed')}</th><td>${need.toFixed(1)} h</td></tr><tr><th>${L('Horas del equipo','Crew hours')}</th><td>${areaHave(d,a).toFixed(1)} h</td></tr><tr><th>${L('Hora de fin','Target end time')}</th><td class="lv-${lv}"><b>${need===0?(ch.length?L('Sin trabajo – mueve gente','No work – move people'):'—'):(e?fT(e):L('Sin equipo','No crew'))}</b></td></tr>`;
  else if((a==='OF'||a==='REC')&&!META[d])rows+=`<tr><th>${L('Pronóstico','Forecast')}</th><td class="muted">${L('Aún no disponible del ERP','Not available from the ERP yet')}</td></tr>`;
  const n=Math.max(min,c.length+(ro?0:1));
  let slots='';
@@ -837,7 +851,7 @@ function areaBlock(d,a,ro,min){
 function slotOpts(d,a,cur){
  let o=`<option value="">—</option>`;
  if(a==='WATER')o+=`<option value="${NOR}" ${cur===NOR?'selected':''}>No Riego</option>`;
- for(const p of P){const pa=areaOf(p.id,d);if(pa==='VAC')continue;if(pa===a&&p.id!==cur)continue;o+=`<option value="${p.id}" ${p.id===cur?'selected':''}>${p.name}${p.id!==cur?` (${aS(pa).toLowerCase()})`:''}</option>`}
+ for(const p of PX){const pa=areaOf(p.id,d);if(pa==='VAC')continue;if(pa===a&&p.id!==cur)continue;o+=`<option value="${p.id}" ${p.id===cur?'selected':''}>${p.name}${p.id!==cur?` (${aS(pa).toLowerCase()})`:''}</option>`}
  return o;
 }
 function calView(){
@@ -852,12 +866,12 @@ function calView(){
   if(w===0){cells+=`<div class="dc closed"><div class="dn"><span>${k}</span><small>${L('Cerrado','Closed')}</small></div></div>`;continue}
   const vac=P.filter(p=>areaOf(p.id,ds)==='VAC'),pend=P.filter(p=>pendingOn(p.id,ds)&&areaOf(p.id,ds)!=='VAC'),rest=(w===6||w===0)?[]:P.filter(p=>areaOf(p.id,ds)==='REST');
   const n=vac.length+pend.length+rest.length,cls=n>=4?'hi':n>=3?'mid':'',inPlan=ALLDAYS.includes(ds),tag=inPlan?'button':'div';
-  cells+=`<${tag} class="dc ${cls} ${ds===TODAY?'today':''}" ${inPlan?`data-act="goDay" data-d="${ds}"`:''}><div class="dn"><span>${k}</span>${n&&w!==6&&w!==0?`<small>${n} ${L('fuera','out')}</small>`:''}</div>${vac.map(p=>`<span class="chip a-VAC">${p.name}</span>`).join('')}${pend.map(p=>`<span class="chip pendc">${p.name} · ${L('pend.','pending')}</span>`).join('')}${rest.length?`<span class="more">${L('Descansan','Day off')}: ${rest.map(p=>p.name).join(', ')}</span>`:''}${w===6?`<span class="more">${L('Sábado: equipo pequeño','Saturday: small crew')}</span>`:''}</${tag}>`;
+  cells+=`<${tag} class="dc ${cls} ${ds===TODAY?'today':''}" ${inPlan?`data-act="goDay" data-d="${ds}"`:''}><div class="dn"><span>${k}</span>${n&&w!==6&&w!==0?`<small>${n} ${L('fuera','out')}</small>`:''}</div>${vac.map(p=>`<span class="chip a-VAC" data-act="offEditCal" data-p="${p.id}" data-d="${ds}" title="${L('Editar','Edit')}" style="cursor:pointer">${p.name}</span>`).join('')}${pend.map(p=>`<span class="chip pendc" data-act="offEditCal" data-p="${p.id}" data-d="${ds}" title="${L('Editar','Edit')}" style="cursor:pointer">${p.name} · ${L('pend.','pending')}</span>`).join('')}${rest.length?`<span class="more">${L('Descansan','Day off')}: ${rest.map(p=>p.name).join(', ')}</span>`:''}${w===6?`<span class="more">${L('Sábado: equipo pequeño','Saturday: small crew')}</span>`:''}</${tag}>`;
  }
  for(let i=lead+dim;i%7;i++)cells+=`<div class="dc blank"></div>`;
  return `<div class="row-between"><h3 style="font-size:22px">${L('Calendario de cobertura','Coverage calendar')}</h3><div class="calhead"><button class="btn sm" data-act="calNav" data-v="-1" aria-label="previous month">‹</button><h3>${mname}</h3><button class="btn sm" data-act="calNav" data-v="1" aria-label="next month">›</button><button class="btn sm ghost" data-act="calToday">${L('Hoy','Today')}</button></div></div>
  <div class="scroll-x" data-keep="cal"><div class="cal">${wds.map(x=>`<div class="wd">${x}</div>`).join('')}${cells}</div></div>
- <div class="callegend"><span><i class="sw" style="background:repeating-linear-gradient(135deg,var(--vac-bg) 0 4px,var(--surface) 4px 7px)"></i>${L('Vacaciones aprobadas','Approved vacation')}</span><span><i class="sw" style="border:1px dashed var(--warn)"></i>${L('Pendiente','Pending')}</span><span><i class="sw" style="background:var(--warn-bg)"></i>${L('3 fuera','3 out')}</span><span><i class="sw" style="background:var(--bad-bg)"></i>${L('4 o más fuera','4+ out')}</span><span>${L('Toca un día de las próximas 3 semanas para abrir su plan.','Tap a day in the next 3 weeks to open its plan.')}</span></div>`;
+ <div class="callegend"><span><i class="sw" style="background:repeating-linear-gradient(135deg,var(--vac-bg) 0 4px,var(--surface) 4px 7px)"></i>${L('Vacaciones aprobadas','Approved vacation')}</span><span><i class="sw" style="border:1px dashed var(--warn)"></i>${L('Pendiente','Pending')}</span><span><i class="sw" style="background:var(--warn-bg)"></i>${L('3 fuera','3 out')}</span><span><i class="sw" style="background:var(--bad-bg)"></i>${L('4 o más fuera','4+ out')}</span><span>${L('Toca un día de las próximas 3 semanas para abrir su plan. Toca un nombre para editar su tiempo libre.','Tap a day in the next 3 weeks to open its plan. Tap a name to edit their time off.')}</span></div>`;
 }
 function msgFor(p,d){
  const a=areaOf(p.id,d);if(a==='VAC')return null;
@@ -874,12 +888,12 @@ function mTasks(){
  const rDone=r=>r.status==='assigned'&&S.tasks.some(t=>t.reqId===r.id&&t.done);
  const rSt=r=>rDone(r)?'done':r.status;
  const counts={new:S.reqs.filter(r=>rSt(r)==='new').length,assigned:S.reqs.filter(r=>rSt(r)==='assigned').length,done:S.reqs.filter(r=>rSt(r)==='done').length,all:S.reqs.length};
- const list=S.reqs.filter(r=>S.taskFilter==='all'||rSt(r)===S.taskFilter).sort((a,b)=>a.pri-b.pri||(a.due||'9999').localeCompare(b.due||'9999'));
+ const list=S.reqs.filter(r=>S.taskFilter==='all'||rSt(r)===S.taskFilter).sort((a,b)=>{if(S.taskFilter==='new')return a.pri-b.pri||(a.due||'9999').localeCompare(b.due||'9999');const ka=a.date||'9999-99',kb=b.date||'9999-99';return kb.localeCompare(ka)||a.pri-b.pri});
  let h=`<div class="row-between"><div class="seg">${[['new',L('Nuevas','New')],['assigned',L('Asignadas','Assigned')],['done',L('Completadas','Completed')],['all',L('Todas','All')]].map(f=>`<button class="${S.taskFilter===f[0]?'on':''}" data-act="tfilter" data-v="${f[0]}">${f[1]} <small>${counts[f[0]]}</small></button>`).join('')}</div><button class="btn ${S.newReq?'':'primary'}" data-act="newReq">${S.newReq?L('Cerrar formulario','Close form'):L('+ Nueva solicitud','+ New request')}</button></div>`;
  if(S.newReq)h+=newReqForm();
  h+=`<p class="muted" style="margin:0">${L('Solicitudes de otros equipos. Asigna cada una a una persona, un día y los minutos que puede usar. Aparece en su plan cuando se publica el día.','Requests from other teams. Assign each one to a person, a day and the minutes they can spend. It shows up in their plan when that day is published.')}</p><div class="reqs">`;
  for(const r of list){
-  h+=`<div class="req"><div class="pri pri${r.pri}" title="Priority">P${r.pri}</div><div><h4>${esc(L(r.es,r.en))}</h4><div class="meta"><span>${L('De','From')}: <b>${esc(r.from)}</b> · ${esc(r.team)}</span><span>${L('Dónde','Where')}: ${esc(r.loc||'—')}</span><span>${L('Para','Due')}: <b>${dMD(r.due)}</b></span><span>${L('Estimado','Estimate')}: ${r.est} min</span></div>${r.status==='done'?`<div class="warns"><span class="w good">✓ ${L('Cerrada como hecha','Closed as done')} · ${dShort(r.date)}</span></div>`:rDone(r)?`<div class="warns"><span class="w good">✓ ${L('Completada','Completed')} · ${r.pid?PM[r.pid].name:''} · ${dShort(r.date)}</span></div>`:r.status==='assigned'?`<div class="warns"><span class="w good">${L('Asignada a','Assigned to')} ${r.pid?PM[r.pid].name:L('(sin persona)','(no person yet)')} · ${dShort(r.date)}</span></div>`:''}</div>
+  h+=`<div class="req"><div class="pri pri${r.pri}" title="Priority">P${r.pri}</div><div><h4>${esc(L(r.es,r.en))}</h4><div class="meta"><span>${L('De','From')}: <b>${esc(r.from)}</b> · ${esc(r.team)}</span><span>${L('Dónde','Where')}: ${esc(r.loc||'—')}</span><span>${L('Para','Due')}: <b>${dMD(r.due)}</b></span><span>${L('Estimado','Estimate')}: ${r.est} min</span></div>${r.status==='done'?`<div class="warns"><span class="w good">✓ ${L('Cerrada como hecha','Closed as done')} · ${dWMD(r.date)}</span></div>`:rDone(r)?`<div class="warns"><span class="w good">✓ ${L('Completada','Completed')} · ${r.pid?PM[r.pid].name:''} · ${dWMD(r.date)}</span></div>`:r.status==='assigned'?`<div class="warns"><span class="w good">${L('Asignada a','Assigned to')} ${r.pid?PM[r.pid].name:L('(sin persona)','(no person yet)')} · ${dWMD(r.date)}</span></div>`:''}</div>
   <div>${r.status==='new'?`<button class="btn ${S.openTask===r.id?'':'primary'} sm" data-act="openTask" data-id="${r.id}">${S.openTask===r.id?L('Cancelar','Cancel'):L('Asignar','Assign')}</button> <button class="btn sm ghost" data-act="reqClose" data-id="${r.id}">${L('Marcar hecha','Mark as done')}</button>`:`${r.status==='done'?`<button class="btn sm ghost" data-act="reqReopen" data-id="${r.id}">${L('Reabrir','Reopen')}</button>`:rDone(r)?`<button class="btn sm ghost" data-act="reqDone" data-id="${r.id}">${L('Reabrir','Reopen')}</button>`:`<button class="btn sm primary" data-act="reqDone" data-id="${r.id}">${L('Marcar hecha','Mark done')}</button> <button class="btn sm ghost" data-act="unassign" data-id="${r.id}">${L('Reasignar','Reassign')}</button>`}`}</div>
   ${S.openTask===r.id?allocForm(r):''}</div>`;
  }
@@ -928,14 +942,30 @@ function offWarn(o){
  if(p.role==='lead'&&!w.some(x=>x[0]==='bad'))w.push(['good',L('El otro líder no está fuera','The other lead is not out')]);
  return w;
 }
+const OFF_TIMES=Array.from({length:68},(_,i)=>240+i*15);
+function offEditor(){
+ const id=S.offEdit;if(!id)return '';
+ const o=id==='new'?null:S.off.find(x=>x.id===id);if(id!=='new'&&!o){S.offEdit=null;return ''}
+ const ty=o?o.type:'days',part=PARTIAL.includes(ty),tm=o&&o.tm?o.tm:840,s=o?o.start:TODAY;
+ const ask=S.offDelAsk===id;
+ return `<div class="card" id="moff-ed"><form class="form" data-form="moff" data-id="${id}">
+  <b style="font-size:17px">${o?L('Editar tiempo libre','Edit time off')+' · '+esc(PM[o.pid].name):L('Agregar tiempo libre para alguien','Add time off for someone')}</b>
+  ${o?'':`<label>${L('Persona','Person')}<select name="p" required><option value="">— ${L('Elegir','Pick')} —</option>${P.map(q=>`<option value="${q.id}">${q.name}</option>`).join('')}</select></label>`}
+  <label>${L('Tipo','Type')}<select name="type" class="moft"><option value="days" ${ty==='days'?'selected':''}>${L('Días libres','Days off')}</option><option value="early" ${ty==='early'?'selected':''}>${L('Salir temprano','Leave early')}</option><option value="late" ${ty==='late'?'selected':''}>${L('Entrar tarde','Come in late')}</option><option value="pto" ${ty==='pto'?'selected':''}>PTO / Sick</option>${ty==='appt'?`<option value="appt" selected>${L('Cita','Appointment')}</option>`:''}</select></label>
+  <label class="mtw" style="${part?'':'display:none'}">${L('Hora','Time')}<select name="tm">${OFF_TIMES.map(v=>`<option value="${v}" ${v===tm?'selected':''}>${fT(v)}</option>`).join('')}</select></label>
+  <div class="two"><label>${L('Desde','From')}<input type="date" name="s" value="${s}" required></label><label class="mte" style="${part?'display:none':''}">${L('Hasta','To')}<input type="date" name="e" value="${o&&o.end&&o.end!==o.start?o.end:''}"></label></div>
+  <label>${L('Nota','Note')}<input name="note" value="${o?esc(o.note||''):''}" placeholder="${L('Opcional','Optional')}"></label>
+  ${o?'':`<p class="fine">${L('Se aprueba de inmediato.','Approved right away.')}</p>`}
+  <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary">${o?L('Guardar','Save'):L('Agregar','Add')}</button><button type="button" class="btn" data-act="offEditClose">${L('Cancelar','Cancel')}</button>${o?(ask?`<span class="muted" style="align-self:center">${L('¿Borrar para siempre?','Delete for good?')}</span><button type="button" class="btn danger" data-act="offDel" data-id="${id}">${L('Sí, borrar','Yes, delete')}</button><button type="button" class="btn" data-act="offDelAsk" data-id="">${L('No','No')}</button>`:`<button type="button" class="btn danger" data-act="offDelAsk" data-id="${id}">${L('Borrar','Delete')}</button>`):''}</div></form></div>`;
+}
 function mOff(){
  const pend=S.off.filter(o=>o.status==='pending');
- let h=`<h3 style="font-size:22px">${L('Por aprobar','To approve')} (${pend.length})</h3>`;
+ let h=`<div class="row-between"><h3 style="font-size:22px">${L('Tiempo libre','Time off')}</h3>${S.offEdit==='new'?'':`<button class="btn primary sm" data-act="offAddOpen">+ ${L('Agregar tiempo libre','Add time off')}</button>`}</div>${offEditor()}<h3 style="font-size:22px">${L('Por aprobar','To approve')} (${pend.length})</h3>`;
  if(!pend.length)h+=`<p class="muted">${L('Todo al día. Las nuevas solicitudes del equipo aparecen aquí.','All caught up. New requests from the team show up here.')}</p>`;
- h+=`<div class="reqs">${pend.map(o=>`<div class="req" style="grid-template-columns:minmax(0,1fr) auto"><div><h4>${PM[o.pid].name} · ${typeO(o)} · ${rangeTxt(o)}</h4>${o.note?`<div class="meta">“${esc(o.note)}”</div>`:''}<div class="warns">${offWarn(o).map(x=>`<span class="w ${x[0]}">${x[1]}</span>`).join('')}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary sm" data-act="offOk" data-id="${o.id}">${L('Aprobar','Approve')}</button><button class="btn danger sm" data-act="offNo" data-id="${o.id}">${L('No aprobar','Deny')}</button></div></div>`).join('')}</div>`;
+ h+=`<div class="reqs">${pend.map(o=>`<div class="req" style="grid-template-columns:minmax(0,1fr) auto"><div><h4>${PM[o.pid].name} · ${typeO(o)} · ${rangeTxt(o)}</h4>${o.note?`<div class="meta">“${esc(o.note)}”</div>`:''}<div class="warns">${offWarn(o).map(x=>`<span class="w ${x[0]}">${x[1]}</span>`).join('')}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary sm" data-act="offOk" data-id="${o.id}">${L('Aprobar','Approve')}</button><button class="btn danger sm" data-act="offNo" data-id="${o.id}">${L('No aprobar','Deny')}</button><button class="btn sm" data-act="offEdit" data-id="${o.id}">${L('Editar','Edit')}</button></div></div>`).join('')}</div>`;
  h+=calView();
  const rest=S.off.filter(o=>o.status!=='pending').sort((a,b)=>a.start.localeCompare(b.start));
- h+=`<h3 style="font-size:22px">${L('Aprobadas y anteriores','Approved & past')}</h3><div class="scroll-x"><table class="tbl" style="min-width:520px"><thead><tr><th>${L('Persona','Person')}</th><th>${L('Tipo','Type')}</th><th>${L('Fechas','Dates')}</th><th>${L('Nota','Note')}</th><th>${L('Estado','Status')}</th></tr></thead><tbody>${rest.map(o=>`<tr><td><b>${PM[o.pid].name}</b></td><td>${typeO(o)}</td><td>${rangeTxt(o)}</td><td class="muted">${esc(o.note||'')}</td><td><span class="pill s-${o.status}">${offL(o.status)}</span></td></tr>`).join('')}</tbody></table></div>`;
+ h+=`<h3 style="font-size:22px">${L('Aprobadas y anteriores','Approved & past')}</h3><div class="scroll-x"><table class="tbl" style="min-width:520px"><thead><tr><th>${L('Persona','Person')}</th><th>${L('Tipo','Type')}</th><th>${L('Fechas','Dates')}</th><th>${L('Nota','Note')}</th><th>${L('Estado','Status')}</th><th></th></tr></thead><tbody>${rest.map(o=>`<tr><td><b>${PM[o.pid].name}</b></td><td>${typeO(o)}</td><td>${rangeTxt(o)}</td><td class="muted">${esc(o.note||'')}</td><td><span class="pill s-${o.status}">${offL(o.status)}</span></td><td><button class="btn sm" data-act="offEdit" data-id="${o.id}">${L('Editar','Edit')}</button></td></tr>`).join('')}</tbody></table></div>`;
  return h;
 }
 function mTeam(){
@@ -975,21 +1005,21 @@ function teamForm(p){
  </form>`;
 }
 function recEditor(){
- const DN=[1,2,3,4,5,6],dl=w=>fD(addDays('2026-10-11',w),{weekday:'short'}).replace('.','');
+ const DN=[1,2,3,4,5,6,0],dl=w=>fD(addDays('2026-10-11',w),{weekday:'short'}).replace('.','');
  let h=`<p class="muted" style="margin:0">${L('Estas tareas aparecen solas en la sección Tareas de cada día. Los cambios aplican desde mañana. Las tareas de una sola vez se siguen agregando en el Plan del día.','These tasks show up on their own in each day\'s Tasks section. Changes apply from tomorrow. One-time tasks are still added in the Day plan.')}</p>`;
  h+=`<div class="scroll-x" data-keep="rec"><table class="sh rect" style="min-width:880px"><thead><tr class="shh"><th colspan="6">${L('Tareas recurrentes','Recurring tasks')}<span class="shcount">${S.recurring.length}</span></th></tr><tr class="shc"><th>${L('Tarea','Task')}</th><th style="width:300px">${L('Días','Days')}</th><th style="width:170px">${L('Persona','Person')}</th><th style="width:80px">Min</th><th style="width:150px">${L('Cuándo','When')}</th><th style="width:100px"></th></tr></thead><tbody>`;
  for(const r of S.recurring){
   h+=`<tr data-rowk="r" data-id="${r.id}"><td style="white-space:nowrap">${grip('r',r.id)}<input class="rtitle" style="width:calc(100% - 26px)" data-id="${r.id}" value="${esc(L(r.es,r.en))}" aria-label="task"></td><td><div class="days">${DN.map(w=>`<button class="dchip ${r.days.includes(w)?'on':''}" data-act="rday" data-id="${r.id}" data-w="${w}" aria-pressed="${r.days.includes(w)}">${dl(w)}</button>`).join('')}</div></td><td><select class="rperson" data-id="${r.id}" aria-label="person"><option value="">— ${L('Elegir cada día','Pick each day')} —</option><option value="ALL" ${r.pid==='ALL'?'selected':''}>★ ${L('Todos','Everyone')}</option>${P.map(p=>`<option value="${p.id}" ${r.pid===p.id?'selected':''}>${p.name}</option>`).join('')}</select></td><td><input class="rmin" type="number" min="5" step="5" value="${r.min}" data-id="${r.id}" aria-label="minutes"></td><td><select class="rwhen" data-id="${r.id}" aria-label="when">${WHENS.map(w=>`<option value="${w}" ${r.when===w?'selected':''}>${whenL(w)}</option>`).join('')}</select>${r.when==='time'?timeSel('rtm',r.tm,`data-id="${r.id}"`):''}</td><td style="white-space:nowrap"><button class="x" data-act="rUp" data-id="${r.id}" aria-label="up" title="${L('Subir','Move up')}">↑</button><button class="x" data-act="rDown" data-id="${r.id}" aria-label="down" title="${L('Bajar','Move down')}">↓</button><button class="x" data-act="rdel" data-id="${r.id}" aria-label="delete">×</button></td></tr>`;
  }
  h+=`</tbody></table></div>`;
- h+=`<form class="newreq" data-form="newrec"><div class="full"><b>${L('Nueva tarea recurrente','New recurring task')}</b></div><label class="full">${L('Tarea','Task')}<input id="rr-t" name="t" required placeholder="${L('Ej. Revisar extintores','e.g. Check fire extinguishers')}"></label><div class="full"><span class="muted" style="font-size:13px;font-weight:600">${L('Días','Days')}</span><div class="days">${DN.map(w=>`<label class="dchk"><input type="checkbox" id="rr-d${w}" name="d${w}" ${w<=5?'checked':''}> ${dl(w)}</label>`).join('')}</div></div><label>${L('Persona','Person')}<select id="rr-p" name="p"><option value="">— ${L('Elegir cada día','Pick each day')} —</option><option value="ALL">★ ${L('Todos','Everyone')}</option>${P.map(p=>`<option value="${p.id}">${p.name}</option>`).join('')}</select></label><label>Min<input id="rr-m" name="m" type="number" min="5" step="5" value="30"></label><label>${L('Cuándo','When')}<select id="rr-w" name="w">${WHENS.map(w=>`<option value="${w}" ${w==='during'?'selected':''}>${whenL(w)}</option>`).join('')}</select><span class="tmpick" style="display:none">${timeSel('',480,'name="tm"')}</span></label><div class="full"><button class="btn primary">${L('Agregar tarea recurrente','Add recurring task')}</button></div></form>`;
+ h+=`<form class="newreq" data-form="newrec"><div class="full"><b>${L('Nueva tarea recurrente','New recurring task')}</b></div><label class="full">${L('Tarea','Task')}<input id="rr-t" name="t" required placeholder="${L('Ej. Revisar extintores','e.g. Check fire extinguishers')}"></label><div class="full"><span class="muted" style="font-size:13px;font-weight:600">${L('Días','Days')}</span><div class="days">${DN.map(w=>`<label class="dchk"><input type="checkbox" id="rr-d${w}" name="d${w}" ${w>=1&&w<=5?'checked':''}> ${dl(w)}</label>`).join('')}</div></div><label>${L('Persona','Person')}<select id="rr-p" name="p"><option value="">— ${L('Elegir cada día','Pick each day')} —</option><option value="ALL">★ ${L('Todos','Everyone')}</option>${P.map(p=>`<option value="${p.id}">${p.name}</option>`).join('')}</select></label><label>Min<input id="rr-m" name="m" type="number" min="5" step="5" value="30"></label><label>${L('Cuándo','When')}<select id="rr-w" name="w">${WHENS.map(w=>`<option value="${w}" ${w==='during'?'selected':''}>${whenL(w)}</option>`).join('')}</select><span class="tmpick" style="display:none">${timeSel('',480,'name="tm"')}</span></label><div class="full"><button class="btn primary">${L('Agregar tarea recurrente','Add recurring task')}</button></div></form>`;
  return h;
 }
 function recByDay(p){
  const rs=S.recurring.filter(r=>r.pid===p.id||r.pid==='ALL'),wo=WHEN_ORDER;
  let h=`<div class="job"><h4>${L('Tareas recurrentes','Recurring tasks')}</h4>`;
  if(!rs.length)return h+`<p class="muted" style="margin:0">—</p></div>`;
- for(const w of [1,2,3,4,5,6]){
+ for(const w of [1,2,3,4,5,6,0]){
   const l=rs.filter(r=>r.days.includes(w)).sort((a,b)=>wo[a.when]-wo[b.when]||(a.sort||0)-(b.sort||0));if(!l.length)continue;
   h+=`<p style="margin:10px 0 2px"><b>${cap(fD(addDays('2026-10-11',w),{weekday:'long'}))}</b></p><ul>${l.map(r=>`<li data-rowk="r" data-id="${r.id}">${r.pid==='ALL'?'':grip('r',r.id)}${prioB(rPrio(r,w))}${whenMark(r.when)} ${esc(L(r.es,r.en))} <span class="muted">· ${r.min} min${r.pid==='ALL'?' · '+L('todos','everyone'):''}</span></li>`).join('')}</ul>`}
  return h+`</div>`;
@@ -1040,8 +1070,8 @@ function tabbar(items,cur,act){return `<nav class="tabbar" style="grid-template-
 function rMember(pid){
  const p=PM[pid],tab=S.memTab;
  let body='';
- if(tab==='today')body=planCard(pid,TODAY);
- else if(tab==='tomorrow')body=(isPub(NEXT)||([0,6].includes(dow(NEXT))&&['REST','NONE'].includes(areaOf(pid,NEXT))&&!dayTasks(pid,NEXT).length))?planCard(pid,NEXT):lockCard();
+ if(tab==='today')body=updBanner(pid,TODAY)+planCard(pid,TODAY);
+ else if(tab==='tomorrow')body=(isPub(NEXT)||([0,6].includes(dow(NEXT))&&['REST','NONE'].includes(areaOf(pid,NEXT))&&!dayTasks(pid,NEXT).length))?updBanner(pid,NEXT)+planCard(pid,NEXT):lockCard();
  else if(tab==='off')body=offForm(pid);
  else body=`<div class="card">${jobView(p.job)}</div>`;
  return `<div class="appbar"><small>${L('Hola','Hi')}, ${p.name}</small><h3>${({today:L('Mi plan de hoy','My plan today'),tomorrow:L('Mañana','Tomorrow'),off:L('Tiempo libre','Time off'),job:L('Mi puesto','My job')})[tab]}</h3></div><div class="scr" data-keep="scr">${body}</div>${tabbar([['today',L('Hoy','Today'),'today'],['tomorrow',L('Mañana','Tomorrow'),'tomorrow'],['off',L('Libre','Time off'),'off'],['job',L('Puesto','My job'),'job']],tab,'memTab')}`;
@@ -1055,6 +1085,7 @@ function rLead(pid){
  if(tab==='team'){
   const d=S.leadDay==='today'?TODAY:NEXT;
   body+=`<div class="seg" style="align-self:flex-start"><button class="${S.leadDay==='today'?'on':''}" data-act="leadDay" data-v="today">${L('Hoy','Today')}</button><button class="${S.leadDay==='tomorrow'?'on':''}" data-act="leadDay" data-v="tomorrow">${L('Mañana','Tomorrow')}</button></div>`;
+  body+=updBanner(pid,d);
   if(d===NEXT&&!isPub(NEXT))body+=`<div class="draft">${L('Borrador: aún no publicado. Puede cambiar.','Draft: not published yet. It may change.')}</div>`;
   const main=areas.find(a=>areaUnits(d,a)!=null)||areas[0];
   const cr=P.filter(q=>areas.includes(areaOf(q.id,d)));
@@ -1112,8 +1143,9 @@ function loadStage(force){
  const keep=st&&st.data||null;S.stage={loading:true,data:keep,at:st?st.at:0};render();
  run('pddStage',[CRED.pid,CRED.pin]).then(r=>{S.stage=r&&r.ok?{data:r,at:Date.now()}:{err:(r&&r.error)||'error',at:Date.now(),data:keep};render()}).catch(()=>{S.stage={err:'net',at:Date.now(),data:keep};render()})}
 setInterval(()=>{if(S.screen==='app'&&S.role==='manager'&&S.mTab==='dash'&&!document.hidden)loadStage(true)},180000);
-const stCls=c=>/🔴|past target|No crew/.test(c)?'lv-bad':/🟢|✅/.test(c)?'lv-good':/⚠/.test(c)?'lv-warn':'';
-const stT=(title,hd,rows,mw)=>`<div class="scroll-x"><table class="sh stg" style="min-width:${mw||680}px;margin-top:12px"><thead><tr class="shh"><th colspan="${hd.length}">${title}</th></tr><tr class="shc">${hd.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td class="${stCls(c)}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const stKind=c=>/🔴|past target|No crew/.test(c)?'bad':/🟢|✅/.test(c)?'good':/⚠|🟡|🟠/.test(c)?'warn':'';
+const stCell=c=>{const t=String(c==null?'':c),k=stKind(t),clean=t.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu,'').trim();return k?`<span class="w ${k}">${esc(clean)}</span>`:esc(clean)};
+const stT=(title,hd,rows,mw)=>`<div class="scroll-x"><table class="sh stg" style="min-width:${mw||680}px;margin-top:12px"><thead><tr class="shh"><th colspan="${hd.length}">${title}</th></tr><tr class="shc">${hd.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${stCell(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 function dbStage(){
  const st=S.stage||{},d=st.data;
  const at=st.at?new Intl.DateTimeFormat(S.lang==='es'?'es':'en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit'}).format(new Date(st.at)):'';
@@ -1203,13 +1235,13 @@ try{const l=localStorage.getItem('pdd_lang');if(l==='es'||l==='en')S.lang=l;else
 function applyState(st){
  TODAY=st.today;NEXT=st.next;NOW0=st.nowMin;NOWAT=Date.now();WEEKS=st.weeks;
  WEEKDAYS=WEEKS.map(w=>[0,1,2,3,4,5,6].map(i=>addDays(w.start,i)));ALLDAYS=WEEKDAYS.flat();
- P=st.people.map(p=>{const q=Object.assign({},p);if(q.home==='GEN')q.home='TASKS';return q});
- const base=Object.fromEntries(P.map(p=>[p.id,p]));
+ PX=st.people.map(p=>{const q=Object.assign({},p);if(q.home==='GEN')q.home='TASKS';return q});P=PX.filter(p=>p.role!=='manager');
+ const base=Object.fromEntries(PX.map(p=>[p.id,p]));
  PM=new Proxy(base,{get:(t,k)=>t[k]||(typeof k==='string'?{id:k,name:k,dept:'',role:'member',job:'',home:'NONE',rest:[],satWork:false,sunWork:false}:undefined)});
  META=st.meta||{};JOBS=st.jobs||{};MGR=st.mgr||'Cesly';
  S.assign={};for(const d in st.schedule){S.assign[d]=Object.assign({},st.schedule[d]);for(const k in S.assign[d])if(S.assign[d][k]==='GEN')S.assign[d][k]='TASKS'}
  S.auto=st.auto||S.auto||[];S.rules=st.rules||S.rules||{rows:[],log:[]};S.tasks=st.tasks.map(t=>Object.assign({tm:0},t));S.off=st.off;S.reqs=st.reqs;S.recurring=st.recurring;S.truck=st.truck||{roles:[],crew:{}};S.training=st.training||S.training||[];
- S.published={};S.start={};for(const d in st.plan){S.published[d]=st.plan[d].published;S.start[d]=st.plan[d].start;if(st.plan[d].note){META[d]=META[d]||{};META[d].note=[st.plan[d].note,st.plan[d].note]}}
+ S.published={};S.start={};S.chg={};for(const d in st.plan){S.published[d]=st.plan[d].published;S.chg[d]=st.plan[d].changed||'';S.start[d]=st.plan[d].start;if(st.plan[d].note){META[d]=META[d]||{};META[d].note=[st.plan[d].note,st.plan[d].note]}}
  S.me=st.me;S.role=st.me.role;S.pid=st.me.id;S.version=st.version;
  if(!S.dayDate||!ALLDAYS.includes(S.dayDate))S.dayDate=ALLDAYS.includes(NEXT)?NEXT:ALLDAYS[0];
  if(!S.calMonth)S.calMonth=TODAY.slice(0,7);
@@ -1223,7 +1255,7 @@ const run=(fn,args)=>new Promise((ok,bad)=>{
   .then(r=>r.json()).then(j=>j.err?bad(new Error(j.err)):ok(j.r)).catch(bad)});
 const verN=v=>parseInt(String(v||'0').split('|')[0],10)||0;
 const Q=[];let busy=false,retryT=null;
-function op(name,args){Q.push({name,args});setSync();pump()}
+function op(name,args){if(PLANOPS.includes(name)&&args&&args.date&&S.published&&S.published[args.date]&&args.date>=TODAY){const mn=NOW0+Math.floor((Date.now()-NOWAT)/60000);S.chg=S.chg||{};S.chg[args.date]=args.date.slice(0,0)+TODAY+' '+pad(Math.floor(mn/60)%24)+':'+pad(mn%60)+':00'}Q.push({name,args});setSync();pump()}
 function setSync(){
  S.sync=Q.length||busy?(retryT?'off':'save'):'ok';
  const el=document.getElementById('sync');if(!el)return;
@@ -1540,6 +1572,7 @@ const ACT={
  genPlan:()=>genPlan(S.dayDate),
  genWeek:()=>genWeek(WEEKDAYS[S.week]),
  apDay:ds=>{const w=+ds.w;autoPersonSave(ds.p,r=>{r.days=r.days.includes(w)?r.days.filter(x=>x!==w):r.days.concat([w]).sort()});render()},
+ seenUpd:ds=>{try{localStorage.setItem('pdd_seen_'+ds.p+'_'+ds.d,chgAt(ds.d))}catch(e){}},
  publish:()=>{const d=S.dayDate;const un=unscheduled(d);if(un.length){toast(L('No se puede publicar: falta asignar a ','Can\'t publish: not assigned yet – ')+un.map(p=>p.name).join(', ')+'.',6000);return}S.published[d]=true;op('publish',{date:d});toast(L('Publicado · el equipo ya ve su plan en la app','Published · the team can now see their plan in the app'))},
  copyMsg:ds=>{const m=msgFor(PM[ds.p],S.dayDate);if(m)copyText(m).then(()=>{toast(L('Mensaje copiado','Message copied'));render()}).catch(()=>{})},
  rmTask:ds=>{const t=S.tasks.find(x=>x.id===ds.id);if(t&&t.reqId){const r=S.reqs.find(x=>x.id===t.reqId);if(r)r.status='new'}S.tasks=S.tasks.filter(x=>x.id!==ds.id);op('taskRemove',{id:ds.id})},
@@ -1562,6 +1595,12 @@ const ACT={
  kclose:()=>{S.kioskPerson=null;clearTimeout(kT)},
  calNav:ds=>{let [y,m]=S.calMonth.split('-').map(Number);m+=+ds.v;if(m<1){m=12;y--}if(m>12){m=1;y++}S.calMonth=`${y}-${pad(m)}`},
  calToday:()=>{S.calMonth=TODAY.slice(0,7)},
+ offAddOpen:()=>{S.offEdit='new';S.offDelAsk=null;offFocus()},
+ offEdit:ds=>{S.offEdit=ds.id;S.offDelAsk=null;offFocus()},
+ offEditCal:(ds,el,e)=>{e.stopPropagation();const o=S.off.find(x=>x.pid===ds.p&&['approved','pending'].includes(x.status)&&!PARTIAL.includes(x.type)&&covers(x,ds.d));if(o){S.offEdit=o.id;S.offDelAsk=null;offFocus()}},
+ offEditClose:()=>{S.offEdit=null;S.offDelAsk=null},
+ offDelAsk:ds=>{S.offDelAsk=ds.id||null},
+ offDel:ds=>{const o=S.off.find(x=>x.id===ds.id);if(!o)return;S.off=S.off.filter(x=>x.id!==ds.id);S.offEdit=null;S.offDelAsk=null;op('offDelete',{id:ds.id});toast(L(`Borrado · ${PM[o.pid].name} vuelve al plan`,`Deleted · ${PM[o.pid].name} is back on the plan`))},
  wview:ds=>{S.weekView=ds.v},
  trainTog:ds=>{const k=ds.k,pid=ds.p,on=!isTr(pid,k);S.training=(S.training||[]).filter(x=>!(x.pid===pid&&x.key===k));if(on)S.training.push({pid,key:k});op('trainSet',{pid,key:k,on})},
  wkTasks:()=>{S.wkTasksOpen=!S.wkTasksOpen},
@@ -1577,7 +1616,7 @@ const ACT={
  trToggle:ds=>{const r=S.truck.roles.find(x=>x.id===ds.id);if(!r)return;r.active=!r.active;op('truckRoleUpdate',{id:r.id,active:r.active})},
  trUp:ds=>{trMove(ds.id,-1)},
  trDown:ds=>{trMove(ds.id,1)},
- rday:ds=>{const r=S.recurring.find(x=>x.id===ds.id),w=+ds.w;r.days=r.days.includes(w)?r.days.filter(x=>x!==w):[...r.days,w].sort();regen(r);op('recUpdate',{id:r.id,days:r.days})},
+ rday:ds=>{const r=S.recurring.find(x=>x.id===ds.id),w=+ds.w;r.days=r.days.includes(w)?r.days.filter(x=>x!==w):[...r.days,w].sort((a,b)=>a-b);regen(r);op('recUpdate',{id:r.id,days:r.days})},
  rdel:ds=>{S.recurring=S.recurring.filter(x=>x.id!==ds.id);S.tasks=S.tasks.filter(t=>!(t.recId===ds.id&&t.date>TODAY));op('recDelete',{id:ds.id});toast(L('Tarea recurrente eliminada desde mañana','Recurring task removed from tomorrow on'))},
  unrest:ds=>{const p=PM[ds.p];setArea(S.dayDate,p.id,tonly(S.dayDate)?(dow(S.dayDate)===0?(p.sunWork?'TASKS':'REST'):'NONE'):p.home)}
 };
@@ -1593,12 +1632,13 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
  const id=e.target.id,cl=e.target.classList;
  if(id==='startSel'){S.start[S.dayDate]=+e.target.value;op('setStart',{date:S.dayDate,min:+e.target.value});render()}
+ else if(cl.contains('moft')){const f=e.target.closest('form'),pt=PARTIAL.includes(e.target.value),a=f.querySelector('.mtw'),b=f.querySelector('.mte');if(a)a.style.display=pt?'':'none';if(b)b.style.display=pt?'none':''}
  else if(id==='of-type'){const w=document.getElementById('of-tw');if(w)w.style.display=PARTIAL.includes(e.target.value)?'':'none';const ee=document.getElementById('of-e');if(ee)ee.disabled=PARTIAL.includes(e.target.value)}
  else if(id==='qa-d'){S.quick=qState(e.target.value);render();document.getElementById('qa-t').focus()}
  else if(id==='dayNote'){const v=e.target.value.trim(),d=S.dayDate;META[d]=META[d]||{};META[d].note=v?[v,v]:null;op('setNote',{date:d,note:v});render()}
  else if(id==='addRest'){if(e.target.value){setArea(S.dayDate,e.target.value,'REST');render()}}
  else if(id==='pullReq'){if(e.target.value){const r=S.reqs.find(x=>x.id===e.target.value);const t=addTask('',S.dayDate,r.est,'during',r.es,r.en,'req','',r.from);t.reqId=r.id;Object.assign(r,{status:'assigned',pid:'',date:S.dayDate});op('reqAssign',{id:r.id,pid:'',date:S.dayDate,min:r.est,when:'during',taskId:t.id});toast(L('Solicitud agregada · elige la persona','Request added · pick a person'));render()}}
- else if(cl.contains('slot')){const d=e.target.dataset.d||S.dayDate,a=e.target.dataset.a,cur=e.target.dataset.cur,v=e.target.value;if(cur&&cur!==v)setArea(d,cur,'NONE');if(v)setArea(d,v,a);render()}
+ else if(cl.contains('slot')){const d=e.target.dataset.d||S.dayDate,a=e.target.dataset.a,cur=e.target.dataset.cur,v=e.target.value;if(cur&&cur!==v)setArea(d,cur,(v===NOR&&cur!==NOR)?'TASKS':'NONE');if(v)setArea(d,v,a);render()}
  else if(cl.contains('tperson')&&e.target.value==='ALL'){const t=S.tasks.find(x=>x.id===e.target.dataset.id),ws=workingOn(t.date);if(!ws.length){toast(L('Nadie trabaja ese día.','No one is working that day.'),4000);render();return}
   t.pid=ws[0].id;op('taskUpdate',{id:t.id,pid:t.pid});ws.slice(1).forEach(q=>{const x=addTask(q.id,t.date,t.min,t.when,t.es,t.en,t.src,t.note,t.from);op('taskAdd',{id:x.id,date:x.date,pid:x.pid,min:x.min,when:x.when,es:x.es,en:x.en,src:x.src})});toast(L(`Tarea asignada a ${ws.length} personas`,`Task assigned to ${ws.length} people`));render()}
  else if(cl.contains('tperson')){const t=S.tasks.find(x=>x.id===e.target.dataset.id);if(!offGuard(e.target.value,t.date))return;t.pid=e.target.value;if(t.pid&&dow(t.date)===6&&['REST','NONE'].includes(areaOf(t.pid,t.date))){(S.assign[t.date]=S.assign[t.date]||{})[t.pid]='TASKS'}if(t.reqId){const r=S.reqs.find(x=>x.id===t.reqId);if(r)r.pid=t.pid}op('taskUpdate',{id:t.id,pid:t.pid});render()}
@@ -1644,7 +1684,11 @@ document.addEventListener('submit',e=>{
    const ja={id:jid,es:mk('es'),en:mk('en')};JOBS[jid]={es:ja.es,en:ja.en};op('jobUpdate',ja)}
   S.teamEdit=false;toast(L('Guardado. Los días ya creados no cambian.','Saved. Days already created do not change.'))}
  else if(k==='newrole'){const n=f.n.value.trim();if(!n)return;const id=rid('tr');S.truck.roles.push({id,name:n,sort:Math.max(0,...S.truck.roles.map(r=>r.sort))+1,active:true});op('truckRoleAdd',{id,name:n});toast(L('Puesto agregado','Position added'))}
- else if(k==='newrec'){const t=f.t.value.trim();if(!t)return;const days=[1,2,3,4,5,6].filter(w=>f['d'+w].checked);if(!days.length)return;const r={id:rid('rr'),es:t,en:t,days,pid:f.p.value,min:+f.m.value||30,when:f.w.value,tm:f.w.value==='time'?+f.tm.value:0};S.recurring.push(r);genRule(r,addDays(TODAY,1));op('recAdd',r);toast(L('Tarea recurrente agregada','Recurring task added'))}
+ else if(k==='newrec'){const t=f.t.value.trim();if(!t)return;const days=[1,2,3,4,5,6,0].filter(w=>f['d'+w].checked);if(!days.length)return;const r={id:rid('rr'),es:t,en:t,days,pid:f.p.value,min:+f.m.value||30,when:f.w.value,tm:f.w.value==='time'?+f.tm.value:0};S.recurring.push(r);genRule(r,addDays(TODAY,1));op('recAdd',r);toast(L('Tarea recurrente agregada','Recurring task added'))}
+ else if(k==='moff'){const isNew=f.dataset.id==='new',s=f.s.value;if(!s)return;let en=f.e&&f.e.value?f.e.value:s;if(en<s)en=s;const ty=f.type.value,pt=PARTIAL.includes(ty),tm=pt?+f.tm.value:0,note=f.note.value.trim();
+  if(isNew){if(!f.p.value){toast(L('Elige una persona.','Pick a person.'));return}const o={id:rid('o'),pid:f.p.value,type:ty,start:s,end:pt?s:en,note,status:'approved'};if(pt)o.tm=tm;S.off.push(o);op('offAdd',{id:o.id,pid:o.pid,type:ty,start:s,end:o.end,tm,note});toast(L(`Agregado y aprobado · ${PM[o.pid].name}`,`Added and approved · ${PM[o.pid].name}`))}
+  else{const o=S.off.find(x=>x.id===f.dataset.id);if(!o)return;o.type=ty;o.start=s;o.end=pt?s:en;o.note=note;if(pt)o.tm=tm;else delete o.tm;op('offUpdate',{id:o.id,type:ty,start:s,end:o.end,tm,note});toast(L('Guardado','Saved'))}
+  S.offEdit=null;S.offDelAsk=null}
  else if(k==='off'){const s=f.s.value;if(!s)return;let en=f.e.value||s;if(en<s)en=s;const o={id:rid('o'),pid:f.dataset.p,type:f.type.value,start:s,end:en,note:f.note.value.trim(),status:'pending'};if(PARTIAL.includes(o.type)){o.tm=+f.tm.value;o.end=s;en=s}S.off.push(o);op('offAdd',{id:o.id,pid:o.pid,type:o.type,start:s,end:en,tm:o.tm||0,note:o.note});toast(L('Enviado a Cesly · te avisamos cuando lo revise','Sent to Cesly · you\'ll hear back once it\'s reviewed'))}
  render();
 });

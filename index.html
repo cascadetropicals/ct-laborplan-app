@@ -569,8 +569,8 @@ const ICON={
 /* ---------- MANAGER ---------- */
 function rManager(){
  const nNew=S.reqs.filter(r=>r.status==='new').length,nPend=S.off.filter(o=>o.status==='pending').length;
- const tabs=[['week',L('Semana','Week')],['day',L('Plan del día','Day plan')],['tasks',L('Tareas','Tasks'),nNew],['off',L('Tiempo libre','Time off'),nPend],['team',L('Equipo y puestos','Team & jobs')],['rules',L('Reglas','Rules')]];
- const body={week:mWeek,day:mDay,tasks:mTasks,off:mOff,team:mTeam,rules:mRules}[S.mTab]();
+ const tabs=[['week',L('Semana','Week')],['dash','Dashboard',dbOpen().length],['day',L('Plan del día','Day plan')],['tasks',L('Tareas','Tasks'),nNew],['off',L('Tiempo libre','Time off'),nPend],['team',L('Equipo y puestos','Team & jobs')],['rules',L('Reglas','Rules')]];
+ const body={week:mWeek,day:mDay,tasks:mTasks,off:mOff,team:mTeam,rules:mRules,dash:mDash}[S.mTab]();
  return `<div class="win"><div class="mgr"><nav class="side">${tabs.map(t=>`<button class="side-btn ${S.mTab===t[0]?'on':''}" data-act="mtab" data-v="${t[0]}">${t[1]}${t[2]?`<span class="badge">${t[2]}</span>`:''}</button>`).join('')}</nav><div class="mbody">${body}</div></div></div>`;
 }
 function publishCallout(){
@@ -1100,6 +1100,36 @@ function rMenu(){
 let toastT;
 function toast(msg,ms){S.toast=msg;clearTimeout(toastT);toastT=setTimeout(()=>{S.toast=null;render()},ms||2800)}
 let kT;
+/* ---------- DASHBOARD ---------- */
+const DB_DAYS=7;
+const dbOpen=()=>{const lo=addDays(TODAY,-DB_DAYS);return S.tasks.filter(t=>t.pid&&PM[t.pid]&&!t.done&&t.src!=='rec'&&t.date<=TODAY&&t.date>=lo).sort((a,b)=>a.date!==b.date?(a.date<b.date?-1:1):(PM[a.pid].name<PM[b.pid].name?-1:1))};
+function loadStage(force){
+ const st=S.stage;if(st&&st.loading)return;if(!force&&st&&st.data&&Date.now()-st.at<120000)return;
+ const keep=st&&st.data||null;S.stage={loading:true,data:keep,at:st?st.at:0};render();
+ run('pddStage',[CRED.pid,CRED.pin]).then(r=>{S.stage=r&&r.ok?{data:r,at:Date.now()}:{err:(r&&r.error)||'error',at:Date.now(),data:keep};render()}).catch(()=>{S.stage={err:'net',at:Date.now(),data:keep};render()})}
+setInterval(()=>{if(S.screen==='app'&&S.role==='manager'&&S.mTab==='dash'&&!document.hidden)loadStage(true)},180000);
+const stCls=c=>/🔴|past target|No crew/.test(c)?'lv-bad':/🟢|✅/.test(c)?'lv-good':/⚠/.test(c)?'lv-warn':'';
+const stT=(title,hd,rows,mw)=>`<div class="scroll-x"><table class="sh stg" style="min-width:${mw||680}px;margin-top:12px"><thead><tr class="shh"><th colspan="${hd.length}">${title}</th></tr><tr class="shc">${hd.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td class="${stCls(c)}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+function dbStage(){
+ const st=S.stage||{},d=st.data;
+ const at=st.at?new Intl.DateTimeFormat(S.lang==='es'?'es':'en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit'}).format(new Date(st.at)):'';
+ let h=`<div class="row-between" style="margin:0 0 4px"><h3 style="margin:0">${L('Reporte de etapas','Stage report')}</h3><button class="btn" data-act="stageRefresh" ${st.loading?'disabled':''}>${st.loading?L('Actualizando…','Refreshing…'):L('Actualizar','Refresh')}</button></div>`;
+ if(!d){h+=`<p class="muted">${st.loading||!S.stage?L('Cargando el reporte…','Loading the report…'):st.err==='net'?L('No se pudo conectar. Toca Actualizar.','Could not connect. Tap Refresh.'):L('No se pudo leer el reporte ('+esc(st.err)+'). Toca Actualizar.','Could not read the report ('+esc(st.err)+'). Tap Refresh.')}</p>`;return h}
+ h+=`<p class="muted" style="margin:0">${L('Hoja actualizada','Sheet updated')}: <b>${esc(d.updated)}</b> · ${L('Plan para','Plan for')} <b>${esc(d.planDate)}</b> · ${L('inicio','start')} ${esc(d.start)}${at?` · ${L('Revisado a las','Checked at')} ${at} (${L('Pacífico','Pacific')})`:''}${st.err?` · <span class="lv-bad">${L('La última actualización falló','Last refresh failed')}</span>`:''}</p>`;
+ h+=stT(L('Meta de hora de fin','End-time goal'),[L('Concepto','Item'),L('Valor','Value')],d.goal.map(r=>[r[0],r[1]]),300);
+ h+=stT(L('Hoy de un vistazo','Today at a glance'),d.glanceH,d.glance);
+ h+=stT(L('Detalle por paso (horas)','Step detail (hours)'),d.stepH,d.step);
+ if(d.prog.length&&!/No orders in progress/.test(d.prog[0][0]))h+=stT(L('En proceso por picker (el tiempo del primer pick)','In progress by picker (time of first pick)'),d.progH,d.prog);
+ else h+=`<p class="muted" style="margin:12px 0 0"><b>${L('En proceso por picker','In progress by picker')}:</b> ${L('No hay pedidos en proceso ahora.','No orders in progress right now.')}</p>`;
+ h+=`<p class="muted" style="margin:8px 0 0;font-size:12px">${L('Fuente: hoja Labor Plan v2 (CT In & Out). Solo lectura; los encabezados vienen de la hoja.','Source: Labor Plan v2 sheet (CT In & Out). Read-only; headings come from the sheet.')}</p>`;
+ return h}
+function mDash(){
+ const L2=dbOpen(),tgt=ALLDAYS.filter(d=>d>=TODAY);
+ let h=`<div class="card" style="margin:0 0 12px">${dbStage()}</div>`;
+ h+=`<div class="card" style="margin:0"><div class="row-between" style="margin:0 0 4px"><h3 style="margin:0">${L('Tareas sin completar','Open tasks')} (${L2.length})</h3></div><p class="muted" style="margin:0 0 8px">${L('Tareas asignadas a una persona, de hoy y de los últimos 7 días, que no están marcadas como hechas. No incluye las recurrentes.','Tasks assigned to a person, for today and the last 7 days, not marked done. Recurring tasks are not included.')}</p>`;
+ if(!L2.length)h+=`<p class="muted">✓ ${L('No hay tareas pendientes.','Nothing pending.')}</p>`;
+ else h+=`<div class="scroll-x"><table class="sh" style="min-width:720px"><thead><tr class="shc"><th>${L('Día','Day')}</th><th>${L('Persona','Person')}</th><th>${L('Tarea','Task')}</th><th>${L('Min','Min')}</th><th></th></tr></thead><tbody>${L2.map(t=>{const pk=(S.dbPick||{})[t.id]||'';return `<tr data-rowk="db" data-id="${t.id}"><td style="white-space:nowrap"><button class="linkbtn" data-act="goDay" data-d="${t.date}">${dShort(t.date)}</button>${t.date<TODAY?` <span class="lv-bad" style="font-size:12px">${L('atrasada','overdue')}</span>`:''}</td><td>${esc(PM[t.pid].name)}</td><td>${esc(title(t))}${t.src==='req'?` <small class="reqsrc">${L('solicitud','request')}</small>`:''}</td><td>${t.min}</td><td><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button class="btn" data-act="toggleTask" data-id="${t.id}">✓ ${L('Hecho','Done')}</button> <select class="dbsel" data-id="${t.id}" style="width:140px"><option value="">${L('Mover a…','Move to…')}</option>${tgt.filter(d=>d!==t.date).map(d=>`<option value="${d}" ${pk===d?'selected':''}>${dShort(d)}${d===TODAY?' ('+L('hoy','today')+')':''}</option>`).join('')}</select> <button class="btn" data-act="dbMove" data-id="${t.id}">${L('Mover','Move')}</button></div></td></tr>`}).join('')}</tbody></table></div>`;
+ return h+`</div>`}
 /* ---------- RULES ---------- */
 const RL_DL=[['FEDEX','14:00',['FedEx de hoy: listo a las','FedEx today: done by']],['PICKUP','10:00',['Pickup de hoy: listo a las','Pickup today: done by']],['TRUCK','16:00',['Pedido para el camión de mañana: listo hoy a las','Order for tomorrow\'s truck: done today by']]];
 const RL_REC=[['FL','fixed','1','Florida'],['CA','last_resort','2','California']];
@@ -1492,7 +1522,9 @@ const ACT={
  retry:()=>{S.screen='boot';render();boot()},
  pick:ds=>{S.login.sel=ds.id;S.login.err=''},
  back:()=>{S.login.sel=null;S.login.err=''},
- mtab:ds=>{S.mTab=ds.v;S.menu=null},
+ mtab:ds=>{S.mTab=ds.v;S.menu=null;if(ds.v==='dash')loadStage()},
+ stageRefresh:ds=>{loadStage(true)},
+ dbMove:ds=>{const t=S.tasks.find(x=>x.id===ds.id),d=(S.dbPick||{})[ds.id];if(!t)return;if(!d){toast(L('Elige primero el día al que se mueve.','Pick the day to move it to first.'),3000);return}if(!offGuard(t.pid,d))return;t.date=d;if(S.dbPick)delete S.dbPick[ds.id];op('taskUpdate',{id:t.id,date:d});toast(L(`Movida a ${dShort(d)}: ${title(t)}`,`Moved to ${dShort(d)}: ${title(t)}`),3500)},
  week:ds=>{S.week=+ds.v},
  goDay:ds=>{S.dayDate=ds.d;S.mTab='day';S.menu=null},
  cell:(ds,el)=>{const r=el.getBoundingClientRect();S.menu={p:ds.p,d:ds.d,x:r.left,y:r.bottom+4}},
@@ -1569,6 +1601,7 @@ document.addEventListener('change',e=>{
  else if(cl.contains('tw')){const t=S.tasks.find(x=>x.id===e.target.dataset.id);t.when=e.target.value;if(t.when==='time'&&!t.tm)t.tm=480;op('taskUpdate',{id:t.id,when:t.when,tm:t.tm||0});render()}
  else if(cl.contains('ttm')){const t=S.tasks.find(x=>x.id===e.target.dataset.id);t.tm=+e.target.value;op('taskUpdate',{id:t.id,tm:t.tm});render()}
  else if(cl.contains('aaf')){const a=e.target.dataset.a,f=e.target.dataset.f,r=autoArea(a);const v=e.target.value===''?null:Math.max(0,+e.target.value);if(f==='min')r.min=v===null?0:v;else if(f==='max')r.max=v;else r.pri=v===null?r.pri:v;autoSetLocal('area',a,r.min,r.max===null?'':r.max,r.pri);render()}
+ else if(cl.contains('dbsel')){S.dbPick=S.dbPick||{};S.dbPick[e.target.dataset.id]=e.target.value}
  else if(cl.contains('rlf')){const box=e.target.closest('[data-rl]'),g=f=>{const el=box.querySelector('[data-f="'+f+'"]');return el?(el.type==='checkbox'?(el.checked?'on':'off'):el.value.trim()):''};if(box.dataset.s==='deadline'&&!g('a')){render();return}ruleSetLocal(box.dataset.s,box.dataset.k,g('a'),g('b'),g('c'));render()}
  else if(cl.contains('apc')){const p=e.target.dataset.p,a=e.target.dataset.a,on=e.target.checked;autoPersonSave(p,r=>{r.can=on?r.can.concat([a]):r.can.filter(x=>x!==a)});render()}
  else if(cl.contains('apf')){const v=e.target.value;autoPersonSave(e.target.dataset.p,r=>{r.fixed=v});render()}

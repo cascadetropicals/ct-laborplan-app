@@ -563,7 +563,7 @@ const crew=(d,a)=>PX.filter(p=>areaOf(p.id,d)===a);
 const NOR='__noriego',noRiego=d=>((S.assign[d]||{})[NOR])==='WATER',wcrew=d=>(noRiego(d)?[{id:NOR,name:'No Riego'}]:[]).concat(crew(d,'WATER'));
 const crewH=(d,a)=>a==='OF'?crew(d,'OF').concat(crew(d,'QC')):crew(d,a);
 const areaHave=(d,a)=>crewH(d,a).reduce((s,p)=>s+Math.max(0,SHIFT-(a==='WATER'?0:taskMin(p.id,d)))/60,0);
-function areaNeed(d,a){const m=META[d];if(!m)return null;if(a==='OF')return m.out?m.out[1]:(tonly(d)?null:0);if(a==='REC')return m.in?m.in[1]:(tonly(d)?null:0);if(a==='COUNT')return m.count?+(m.count/3600).toFixed(1):null;return null}
+function areaNeed(d,a){const m=META[d];if(!m)return null;if(a==='OF')return m.out?m.out[1]:(tonly(d)?null:0);if(a==='REC')return m.in?m.in[1]:(tonly(d)?null:0);if(a==='COUNT')return m.count?+(m.count*(m.csec||0.9)/3600).toFixed(1):null;return null}
 const areaUnits=(d,a)=>{const m=META[d]||{};return a==='OF'?(m.out?m.out[0]:null):a==='REC'?(m.in?m.in[0]:null):a==='COUNT'?(m.count||null):null};
 function estEnd(d,a){const need=areaNeed(d,a);if(!need)return null;const eff=areaHave(d,a)/7.5;if(eff<=0)return null;const h=need/eff;return startOf(d)+h*60+(h>4?30:0)}
 function level(d,a){const need=areaNeed(d,a);if(need==null)return'na';const c=crewH(d,a).length;if(need===0)return c>0?'warn':'good';const e=estEnd(d,a);if(e==null)return'bad';return e<=870?'good':e<=930?'warn':'bad'}
@@ -714,7 +714,7 @@ const qState=d=>{const g=n=>{const e=document.querySelector('form.qcard [name='+
 function quickBar(days){
  const ds=planDays(days);if(!ds.length)return '';
  const q=S.quick||{},d0=ds.includes(q.d)?q.d:(ds.includes(NEXT)?NEXT:ds[0]),w0=q.w||'during';
- return `<form class="qcard" data-form="quick"><h4>+ ${L('Nueva tarea','New task')}</h4><div class="qgrid"><label class="qt">${L('Tarea','Task')}<input name="t" id="qa-t" value="${esc(q.t||'')}" placeholder="${L('Ej. Soplar el techo','e.g. Blow the roof')}" required></label><label>${L('Día','Day')}<select name="d" id="qa-d">${ds.map(d=>`<option value="${d}" ${d===d0?'selected':''}>${dLbl(d)}</option>`).join('')}</select></label><label>${L('Persona','Person')}<select name="p" id="qa-p">${personOpts(d0,q.p||'','— '+L('Elegir','Pick')+' —')}</select></label><label>${L('Cuándo','When')}<select name="w" id="qa-w">${WHENS.map(w=>`<option value="${w}" ${w===w0?'selected':''}>${whenL(w)}</option>`).join('')}</select></label><label class="tmpick" style="display:${w0==='time'?'flex':'none'}">${L('Hora','Time')}${timeSel('',q.tm||480,'name="tm"')}</label><label>${L('Minutos','Minutes')}<input name="m" id="qa-m" type="number" min="5" step="5" value="${q.m||30}"></label><button class="btn primary">+ ${L('Agregar','Add')}</button></div></form>`;
+ return `<form class="qcard" data-form="quick"><h4>+ ${L('Nueva tarea','New task')}</h4><div class="qgrid"><label class="qt">${L('Tarea','Task')}<input name="t" id="qa-t" value="${esc(q.t||'')}" placeholder="${L('Ej. Soplar el techo','e.g. Blow the roof')}" required></label><label>${L('Día','Day')}<input type="date" name="d" id="qa-d" required min="${ds[0]}" max="${ds[ds.length-1]}" value="${d0}"></label><label>${L('Persona','Person')}<select name="p" id="qa-p">${personOpts(d0,q.p||'','— '+L('Elegir','Pick')+' —')}</select></label><label>${L('Cuándo','When')}<select name="w" id="qa-w">${WHENS.map(w=>`<option value="${w}" ${w===w0?'selected':''}>${whenL(w)}</option>`).join('')}</select></label><label class="tmpick" style="display:${w0==='time'?'flex':'none'}">${L('Hora','Time')}${timeSel('',q.tm||480,'name="tm"')}</label><label>${L('Minutos','Minutes')}<input name="m" id="qa-m" type="number" min="5" step="5" value="${q.m||30}"></label><button class="btn primary">+ ${L('Agregar','Add')}</button></div></form>`;
 }
 const ro0=d=>d<TODAY;
 const workingOn=d=>P.filter(p=>!['REST','VAC','NONE'].includes(areaOf(p.id,d)));
@@ -1182,7 +1182,7 @@ function mDash(){
  let h=`<div class="card" style="margin:0 0 12px">${dbStage()}</div>`;
  h+=`<div class="card" style="margin:0"><div class="row-between" style="margin:0 0 4px"><h3 style="margin:0">${L('Tareas sin completar','Open tasks')} (${L2.length})</h3></div><p class="muted" style="margin:0 0 8px">${L('Tareas asignadas a una persona, de hoy y de los últimos 7 días, que no están marcadas como hechas. No incluye las recurrentes.','Tasks assigned to a person, for today and the last 7 days, not marked done. Recurring tasks are not included.')}</p>`;
  if(!L2.length)h+=`<p class="muted">✓ ${L('No hay tareas pendientes.','Nothing pending.')}</p>`;
- else h+=`<div class="scroll-x"><table class="sh" style="min-width:720px"><thead><tr class="shc"><th>${L('Día','Day')}</th><th>${L('Persona','Person')}</th><th>${L('Tarea','Task')}</th><th>${L('Min','Min')}</th><th></th></tr></thead><tbody>${L2.map(t=>{const pk=(S.dbPick||{})[t.id]||'';return `<tr data-rowk="db" data-id="${t.id}"><td style="white-space:nowrap"><button class="linkbtn" data-act="goDay" data-d="${t.date}">${dShort(t.date)}</button>${t.date<TODAY?` <span class="lv-bad" style="font-size:12px">${L('atrasada','overdue')}</span>`:''}</td><td>${esc(PM[t.pid].name)}</td><td>${esc(title(t))}${t.src==='req'?` <small class="reqsrc">${L('solicitud','request')}</small>`:''}</td><td>${t.min}</td><td><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button class="btn" data-act="toggleTask" data-id="${t.id}">✓ ${L('Hecho','Done')}</button> <select class="dbsel" data-id="${t.id}" style="width:140px"><option value="">${L('Mover a…','Move to…')}</option>${tgt.filter(d=>d!==t.date).map(d=>`<option value="${d}" ${pk===d?'selected':''}>${dShort(d)}${d===TODAY?' ('+L('hoy','today')+')':''}</option>`).join('')}</select> <button class="btn" data-act="dbMove" data-id="${t.id}">${L('Mover','Move')}</button></div></td></tr>`}).join('')}</tbody></table></div>`;
+ else h+=`<div class="scroll-x"><table class="sh" style="min-width:720px"><thead><tr class="shc"><th>${L('Día','Day')}</th><th>${L('Persona','Person')}</th><th>${L('Tarea','Task')}</th><th>${L('Min','Min')}</th><th></th></tr></thead><tbody>${L2.map(t=>{const pk=(S.dbPick||{})[t.id]||'';return `<tr data-rowk="db" data-id="${t.id}"><td style="white-space:nowrap"><button class="linkbtn" data-act="goDay" data-d="${t.date}">${dShort(t.date)}</button>${t.date<TODAY?` <span class="lv-bad" style="font-size:12px">${L('atrasada','overdue')}</span>`:''}</td><td>${esc(PM[t.pid].name)}</td><td>${esc(title(t))}${t.src==='req'?` <small class="reqsrc">${L('solicitud','request')}</small>`:''}</td><td>${t.min}</td><td><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button class="btn" data-act="toggleTask" data-id="${t.id}">✓ ${L('Hecho','Done')}</button> <input type="date" class="dbsel" data-id="${t.id}" style="width:150px" min="${tgt[0]}" max="${tgt[tgt.length-1]}" value="${pk}" aria-label="${L('Mover a…','Move to…')}"> <button class="btn" data-act="dbMove" data-id="${t.id}">${L('Mover','Move')}</button></div></td></tr>`}).join('')}</tbody></table></div>`;
  return h+`</div>`}
 /* ---------- RULES ---------- */
 const RL_DL=[['FEDEX','14:00',['FedEx de hoy: listo a las','FedEx today: done by']],['PICKUP','10:00',['Pickup de hoy: listo a las','Pickup today: done by']],['TRUCK','16:00',['Pedido para el camión de mañana: listo hoy a las','Order for tomorrow\'s truck: done today by']]];
@@ -1581,7 +1581,7 @@ const ACT={
  tedit:ds=>{S.tedit=S.tedit===ds.id?null:ds.id},
  reqClose:ds=>{const r=S.reqs.find(x=>x.id===ds.id);if(!r||r.status!=='new')return;r.status='done';r.pid='';r.date=TODAY;S.openTask=null;op('reqClose',{id:r.id});toast(L('Solicitud cerrada como hecha.','Request closed as done.'),3000)},
  reqReopen:ds=>{const r=S.reqs.find(x=>x.id===ds.id);if(!r||r.status!=='done')return;r.status='new';r.date='';op('reqReopen',{id:r.id})},
- dbMove:ds=>{const t=S.tasks.find(x=>x.id===ds.id),d=(S.dbPick||{})[ds.id];if(!t)return;if(!d){toast(L('Elige primero el día al que se mueve.','Pick the day to move it to first.'),3000);return}if(!offGuard(t.pid,d))return;t.date=d;if(S.dbPick)delete S.dbPick[ds.id];op('taskUpdate',{id:t.id,date:d});toast(L(`Movida a ${dShort(d)}: ${title(t)}`,`Moved to ${dShort(d)}: ${title(t)}`),3500)},
+ dbMove:ds=>{const t=S.tasks.find(x=>x.id===ds.id),d=(S.dbPick||{})[ds.id];if(!t)return;if(!d){toast(L('Elige primero el día al que se mueve.','Pick the day to move it to first.'),3000);return}if(d===t.date||!ALLDAYS.includes(d)||d<TODAY){toast(L('Elige otro día.','Pick a different day.'),3000);return}if(!offGuard(t.pid,d))return;t.date=d;if(S.dbPick)delete S.dbPick[ds.id];op('taskUpdate',{id:t.id,date:d});toast(L(`Movida a ${dShort(d)}: ${title(t)}`,`Moved to ${dShort(d)}: ${title(t)}`),3500)},
  week:ds=>{S.week=+ds.v},
  goDay:ds=>{S.dayDate=ds.d;S.mTab='day';S.menu=null},
  cell:(ds,el)=>{const r=el.getBoundingClientRect();S.menu={p:ds.p,d:ds.d,x:r.left,y:r.bottom+4}},
@@ -1730,17 +1730,17 @@ function dpDraw(){
 }
 function dpOpen(inp){
  dpClose();const el=document.createElement('div');el.className='dpop';document.body.appendChild(el);
- DP={el,inp,m:(inp.value||TODAY).slice(0,7)};dpDraw();
+ DP={el,inp,m:(inp.value||TODAY).slice(0,7),t:Date.now()};dpDraw();
  const r=inp.getBoundingClientRect(),w=288,h=el.offsetHeight;let x=Math.min(Math.max(8,r.left),innerWidth-w-8),yy=r.bottom+6;if(yy+h>innerHeight-8)yy=Math.max(8,r.top-h-6);
  el.style.left=x+'px';el.style.top=yy+'px';
 }
 function dpSet(ds){const inp=DP.inp;inp.value=ds;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));dpClose()}
-document.addEventListener('mousedown',e=>{const i=e.target.closest&&e.target.closest('input[type=date]');if(i&&!i.disabled&&!i.readOnly){e.preventDefault();i.focus();dpOpen(i);return}if(DP&&!e.target.closest('.dpop'))dpClose()},true);
+document.addEventListener('mousedown',e=>{const i=e.target.closest&&e.target.closest('input[type=date]');if(i&&!i.disabled&&!i.readOnly){e.preventDefault();i.focus({preventScroll:true});dpOpen(i);return}if(DP&&!e.target.closest('.dpop'))dpClose()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')dpClose();const i=e.target;if(i&&i.matches&&i.matches('input[type=date]')&&(e.key==='Enter'||e.key===' ')&&!DP){e.preventDefault();dpOpen(i)}});
 document.addEventListener('click',e=>{if(!DP)return;const t=e.target.closest&&e.target.closest('[data-dp],[data-dpm],[data-dpt],[data-dpx]');if(!t)return;e.stopPropagation();
  if(t.dataset.dp)dpSet(t.dataset.dp);else if(t.dataset.dpm){const [y,m]=DP.m.split('-').map(Number),n=new Date(y,m-1+ +t.dataset.dpm,1);DP.m=n.getFullYear()+'-'+pad(n.getMonth()+1);dpDraw()}
  else if(t.dataset.dpt){const mn=DP.inp.min,mx=DP.inp.max;if((!mn||TODAY>=mn)&&(!mx||TODAY<=mx))dpSet(TODAY);else dpClose()}else dpClose()},true);
-window.addEventListener('scroll',()=>{if(DP)dpClose()},{passive:true,capture:true});
+window.addEventListener('scroll',e=>{if(DP&&Date.now()-DP.t>600&&!(e.target.closest&&e.target.closest('.dpop')))dpClose()},{passive:true,capture:true});
 boot();
 })();
 

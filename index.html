@@ -195,6 +195,7 @@ details.msgs summary{font-weight:700;cursor:pointer}
 .reqs{display:flex;flex-direction:column;gap:8px}
 .req{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start}
 .req h4{font-family:var(--body);font-size:15px;font-weight:700}
+@media (max-width:620px){.req{grid-template-columns:auto minmax(0,1fr)}.req>div:nth-child(3){grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}}
 .req .meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--muted);margin-top:3px}
 .pri{font-family:var(--display);font-weight:700;font-size:18px;width:36px;height:36px;border-radius:8px;display:grid;place-items:center}
 .pri1{background:var(--bad-bg);color:var(--bad)} .pri2{background:var(--warn-bg);color:var(--warn)} .pri3{background:var(--rest-bg);color:var(--rest)}
@@ -902,11 +903,20 @@ function mTasks(){
  h+=`<p class="muted" style="margin:0">${L('Solicitudes de otros equipos. Asigna cada una a una persona, un día y los minutos que puede usar. Aparece en su plan cuando se publica el día.','Requests from other teams. Assign each one to a person, a day and the minutes they can spend. It shows up in their plan when that day is published.')}</p><div class="reqs">`;
  for(const r of list){
   h+=`<div class="req"><div class="pri pri${r.pri}" title="Priority">P${r.pri}</div><div><h4>${esc(L(r.es,r.en))}</h4><div class="meta"><span>${L('De','From')}: <b>${esc(r.from)}</b> · ${esc(r.team)}</span><span>${L('Dónde','Where')}: ${esc(r.loc||'—')}</span><span>${L('Para','Due')}: <b>${dMD(r.due)}</b></span><span>${L('Estimado','Estimate')}: ${r.est} min</span></div>${r.status==='done'?`<div class="warns"><span class="w good">✓ ${L('Cerrada como hecha','Closed as done')} · ${dWMD(r.date)}</span></div>`:rDone(r)?`<div class="warns"><span class="w good">✓ ${L('Completada','Completed')} · ${r.pid?PM[r.pid].name:''} · ${dWMD(r.date)}</span></div>`:r.status==='assigned'?`<div class="warns"><span class="w good">${L('Asignada a','Assigned to')} ${r.pid?PM[r.pid].name:L('(sin persona)','(no person yet)')} · ${dWMD(r.date)}</span></div>`:''}</div>
-  <div>${r.status==='new'?`<button class="btn ${S.openTask===r.id?'':'primary'} sm" data-act="openTask" data-id="${r.id}">${S.openTask===r.id?L('Cancelar','Cancel'):L('Asignar','Assign')}</button> <button class="btn sm ghost" data-act="reqClose" data-id="${r.id}">${L('Marcar hecha','Mark as done')}</button>`:`${r.status==='done'?`<button class="btn sm ghost" data-act="reqReopen" data-id="${r.id}">${L('Reabrir','Reopen')}</button>`:rDone(r)?`<button class="btn sm ghost" data-act="reqDone" data-id="${r.id}">${L('Reabrir','Reopen')}</button>`:`<button class="btn sm primary" data-act="reqDone" data-id="${r.id}">${L('Marcar hecha','Mark done')}</button> <button class="btn sm ghost" data-act="unassign" data-id="${r.id}">${L('Reasignar','Reassign')}</button>`}`}</div>
-  ${S.openTask===r.id?allocForm(r):''}</div>`;
+  <div>${(r.status==='new'||r.status==='assigned')&&!rDone(r)?`<button class="btn sm ghost" data-act="reqEdit" data-id="${r.id}">${S.editReq===r.id?L('Cerrar','Close'):L('Editar','Edit')}</button> `:''}${r.status==='new'?`<button class="btn ${S.openTask===r.id?'':'primary'} sm" data-act="openTask" data-id="${r.id}">${S.openTask===r.id?L('Cancelar','Cancel'):L('Asignar','Assign')}</button> <button class="btn sm ghost" data-act="reqClose" data-id="${r.id}">${L('Marcar hecha','Mark as done')}</button>`:`${r.status==='done'?`<button class="btn sm ghost" data-act="reqReopen" data-id="${r.id}">${L('Reabrir','Reopen')}</button>`:rDone(r)?`<button class="btn sm ghost" data-act="reqDone" data-id="${r.id}">${L('Reabrir','Reopen')}</button>`:`<button class="btn sm primary" data-act="reqDone" data-id="${r.id}">${L('Marcar hecha','Mark done')}</button> <button class="btn sm ghost" data-act="unassign" data-id="${r.id}">${L('Reasignar','Reassign')}</button>`}`}</div>
+  ${S.openTask===r.id?allocForm(r):''}${S.editReq===r.id?reqEditForm(r):''}</div>`;
  }
  if(!list.length)h+=`<p class="muted">${L('No hay solicitudes aquí.','No requests here.')}</p>`;
  return h+'</div>';
+}
+function reqEditForm(r){
+ return `<form class="alloc" data-form="reqedit" data-id="${r.id}">
+  <label style="grid-column:1/-1">${L('Descripción','Description')}<textarea name="t" rows="2" maxlength="300" required style="width:100%;font:inherit">${esc(L(r.es,r.en))}</textarea></label>
+  <label>${L('Prioridad','Priority')}<select name="pri">${[[1,L('1 · Urgente','1 · Urgent')],[2,L('2 · Esta semana','2 · This week')],[3,L('3 · Cuando se pueda','3 · When possible')]].map(x=>`<option value="${x[0]}" ${r.pri===x[0]?'selected':''}>${x[1]}</option>`).join('')}</select></label>
+  <label>${L('Para cuándo','Due date')}<input type="date" name="due" value="${r.due||''}"></label>
+  <label>${L('Minutos','Minutes')}<input name="est" type="number" min="5" step="5" value="${r.est}"></label>
+  <label>${L('Dónde','Where')}<input name="loc" maxlength="100" value="${esc(r.loc||'')}"></label>
+  <button class="btn primary">${L('Guardar cambios','Save changes')}</button></form>`;
 }
 function allocForm(r){
  const days=ALLDAYS.filter(d=>d>=TODAY&&dow(d)!==0);
@@ -1585,7 +1595,8 @@ const ACT={
  copyMsg:ds=>{const m=msgFor(PM[ds.p],S.dayDate);if(m)copyText(m).then(()=>{toast(L('Mensaje copiado','Message copied'));render()}).catch(()=>{})},
  rmTask:ds=>{const t=S.tasks.find(x=>x.id===ds.id);if(t&&t.reqId){const r=S.reqs.find(x=>x.id===t.reqId);if(r)r.status='new'}S.tasks=S.tasks.filter(x=>x.id!==ds.id);op('taskRemove',{id:ds.id})},
  tfilter:ds=>{S.taskFilter=ds.v;S.openTask=null},
- openTask:ds=>{S.openTask=S.openTask===ds.id?null:ds.id},
+ openTask:ds=>{S.openTask=S.openTask===ds.id?null:ds.id;S.editReq=null},
+ reqEdit:ds=>{S.editReq=S.editReq===ds.id?null:ds.id;S.openTask=null},
  unassign:ds=>{const r=S.reqs.find(x=>x.id===ds.id);S.tasks=S.tasks.filter(t=>!(t.reqId===r.id||(t.src==='req'&&t.es===r.es)));r.status='new';S.taskFilter='new';S.openTask=r.id;op('reqUnassign',{id:r.id})},
  newReq:()=>{S.newReq=!S.newReq},
  offOk:ds=>{const o=S.off.find(x=>x.id===ds.id);o.status='approved';op('offDecide',{id:o.id,status:'approved'});toast(L(`Aprobado · ${PM[o.pid].name} ya aparece fuera en la semana`,`Approved · ${PM[o.pid].name} now shows as out on the board`))},
@@ -1679,6 +1690,7 @@ document.addEventListener('submit',e=>{
  if(k==='pin'){doLogin(S.login.sel,f.pin.value);return}
  if(k==='newrule'){const a=f.a.value.trim();if(!a)return;ruleSetLocal('playbook','p'+Date.now().toString(36),a,f.b.value.trim(),'');render();return}
  if(k==='wreq'){const r=S.reqs.find(x=>x.id===f.dataset.id);const pid=f.p.value,d=f.d.value,w=f.w.value,tm=w==='time'?+f.tm.value:0;if(!pid){toast(L('Elige una persona','Pick a person'),3000);return}if(!ALLDAYS.includes(d)||dow(d)===0){toast(L('Ese día no está en el plan. Elige otro.','That day is not in the plan. Pick another.'),3500);return}if(!offGuard(pid,d))return;const t=addTask(pid,d,r.est,w,r.es,r.en,'req','',r.from);t.tm=tm;t.reqId=r.id;Object.assign(r,{status:'assigned',pid,date:d});op('reqAssign',{id:r.id,pid,date:d,min:r.est,when:w,tm,note:'',taskId:t.id});toast(L(`Asignada a ${PM[pid].name} · ${dShort(d)}`,`Assigned to ${PM[pid].name} · ${dShort(d)}`))}
+ else if(k==='reqedit'){const r=S.reqs.find(x=>x.id===f.dataset.id);if(!r)return;const t=f.t.value.trim();if(!t){toast(L('Escribe la descripción','Write a description'),3000);return}const pri=+f.pri.value,due=f.due.value||'',est=Math.max(5,+f.est.value||r.est),loc=f.loc.value.trim();Object.assign(r,{es:t,en:t,pri,due,est,loc});S.tasks.filter(x=>x.reqId===r.id).forEach(x=>{x.es=t;x.en=t});S.editReq=null;op('reqUpdate',{id:r.id,text:t,pri,due,est,loc});toast(L('Solicitud actualizada','Request updated'))}
  else if(k==='alloc'){const r=S.reqs.find(x=>x.id===f.dataset.id);const pid=f.p.value,d=f.d.value,m=+f.m.value||r.est,note=f.n.value.trim(),tm=f.w.value==='time'?+f.tm.value:0;if(!ALLDAYS.includes(d)||dow(d)===0){toast(L('Ese día no está en el plan. Elige otro.','That day is not in the plan. Pick another.'),3500);return}if(!offGuard(pid,d))return;const t=addTask(pid,d,m,f.w.value,r.es,r.en,'req',note,r.from);t.tm=tm;t.reqId=r.id;Object.assign(r,{status:'assigned',pid,date:d});S.openTask=null;op('reqAssign',{id:r.id,pid,date:d,min:m,when:f.w.value,tm,note,taskId:t.id});toast(L(`Asignada a ${PM[pid].name} · ${dShort(d)} · ${m} min`,`Assigned to ${PM[pid].name} · ${dShort(d)} · ${m} min`))}
  else if(k==='newreq'){const desc=f.desc.value.trim();if(!desc)return;const q={id:rid('r'),from:f.from.value.trim()||'—',team:f.team.value,pri:+f.pri.value,due:f.due.value||addDays(TODAY,3),est:+f.est.value||30,loc:f.loc.value.trim(),es:desc,en:desc,status:'new'};S.reqs.push(q);op('reqAdd',q);S.newReq=false;S.taskFilter='new';toast(L('Solicitud recibida · está en Nuevas','Request received · it\'s under New'))}
  else if(k==='quick'){const t=f.t.value.trim();if(!t)return;const pid=f.p.value,d=f.d.value,w=f.w.value,m=+f.m.value||30,tm=w==='time'?+f.tm.value:0;S.quick=qState(d);if(!offGuard(pid,d))return;S.quick.t='';if(pid==='ALL'){const r=addForAll(d,m,w,t,t,'rutina','','',tm);if(!r)return;toast(L('Tarea agregada','Task added')+' · '+r.length+' '+L('personas','people')+' · '+dShort(d))}else{const x=addTask(pid,d,m,w,t,t,'rutina');x.tm=tm;op('taskAdd',{id:x.id,date:x.date,pid:x.pid,min:x.min,when:x.when,es:t,en:t,src:'rutina',tm:x.tm});toast(L('Tarea agregada','Task added')+(pid?' · '+PM[pid].name:'')+' · '+dShort(d))}setTimeout(()=>{const i=document.getElementById('qa-t');if(i)i.focus()},0)}

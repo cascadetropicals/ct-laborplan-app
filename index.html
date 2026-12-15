@@ -1170,12 +1170,21 @@ setInterval(()=>{if(S.screen==='app'&&S.role==='manager'&&S.mTab==='dash'&&!docu
 const stKind=c=>/🔴|past target|No crew/.test(c)?'bad':/🟢|✅/.test(c)?'good':/⚠|🟡|🟠/.test(c)?'warn':'';
 const stCell=c=>{const t=String(c==null?'':c),k=stKind(t),clean=t.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu,'').trim();return k?`<span class="w ${k}">${esc(clean)}</span>`:esc(clean)};
 const stT=(title,hd,rows,mw)=>`<div class="scroll-x"><table class="sh stg" style="min-width:${mw||680}px;margin-top:12px"><thead><tr class="shh"><th colspan="${hd.length}">${title}</th></tr><tr class="shc">${hd.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${stCell(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+function stStale(u){
+ try{const m=/^(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(String(u||'').trim());if(!m)return '';
+ const pt=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date()).reduce((o,x)=>(o[x.type]=+x.value,o),{});
+ const nowM=Date.UTC(pt.year,pt.month-1,pt.day,pt.hour%24,pt.minute);let h=+m[3]%12+(/PM/i.test(m[5])?12:0);
+ let st=Date.UTC(pt.year,+m[1]-1,+m[2],h,+m[4]);if(st>nowM+864e5)st=Date.UTC(pt.year-1,+m[1]-1,+m[2],h,+m[4]);
+ const tod=(pt.hour%24)*60+pt.minute;if(tod<6*60+45||tod>17*60+45)return '';
+ const age=Math.round((nowM-st)/6e4);if(age<=45)return '';
+ return age<120?age+' min':age<2880?Math.round(age/60)+L(' h',' h'):Math.round(age/1440)+L(' días',' days')}catch(e){return ''}}
 function dbStage(){
  const st=S.stage||{},d=st.data;
  const at=st.at?new Intl.DateTimeFormat(S.lang==='es'?'es':'en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit'}).format(new Date(st.at)):'';
  let h=`<div class="row-between" style="margin:0 0 4px"><h3 style="margin:0">${L('Reporte de etapas','Stage report')}</h3><button class="btn" data-act="stageRefresh" ${st.loading?'disabled':''}>${st.loading?L('Actualizando…','Refreshing…'):L('Actualizar','Refresh')}</button></div>`;
  if(!d){h+=`<p class="muted">${st.loading||!S.stage?L('Cargando el reporte…','Loading the report…'):st.err==='net'?L('No se pudo conectar. Toca Actualizar.','Could not connect. Tap Refresh.'):L('No se pudo leer el reporte ('+esc(st.err)+'). Toca Actualizar.','Could not read the report ('+esc(st.err)+'). Tap Refresh.')}</p>`;return h}
  h+=`<p class="muted" style="margin:0">${L('Hoja actualizada','Sheet updated')}: <b>${esc(d.updated)}</b> · ${L('Plan para','Plan for')} <b>${esc(d.planDate)}</b> · ${L('inicio','start')} ${esc(d.start)}${at?` · ${L('Revisado a las','Checked at')} ${at} (${L('Pacífico','Pacific')})`:''}${st.err?` · <span class="lv-bad">${L('La última actualización falló','Last refresh failed')}</span>`:''}</p>`;
+ const sa=stStale(d.updated);if(sa){h+=`<p class="stalewarn" style="margin:6px 0 0;padding:6px 10px;border-radius:8px;background:var(--bad-bg,#fde8e8);color:var(--bad,#b3261e);font-weight:600">⚠ ${L('Los datos tienen '+sa+' de antigüedad. La exportación debería actualizarse cada 30 min (6:00 a 17:00, hora del Pacífico).','Data is '+sa+' old. The export should refresh every 30 min (6 AM to 5 PM Pacific).')}</p>`}
  h+=stT(L('Meta de hora de fin','End-time goal'),[L('Concepto','Item'),L('Valor','Value')],d.goal.map(r=>[r[0],r[1]]),300);
  h+=stT(L('Hoy de un vistazo','Today at a glance'),d.glanceH,d.glance);
  h+=stT(L('Detalle por paso (horas)','Step detail (hours)'),d.stepH,d.step);

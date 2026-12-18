@@ -246,6 +246,7 @@ input[type=date]{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://w
 .band small{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;opacity:.85}
 .band b{font-family:var(--display);font-size:26px;line-height:1.05}
 .band span{font-size:14px;font-weight:600;color:var(--ink)}
+.xform{display:flex;gap:6px;margin-top:6px}.xform input{flex:1;min-width:0;font-size:16px;padding:6px 8px}
 .trtag{margin:2px 0 6px;font-size:13px}.trtag b{color:var(--leaf)}
 .goal{font-size:14px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 .tsec h4{font-family:var(--display);font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:4px 0 6px}
@@ -554,7 +555,7 @@ const dayTasks=(pid,d)=>S.tasks.filter(t=>t.pid===pid&&t.date===d).sort((a,b)=>(
 const taskMin=(pid,d)=>dayTasks(pid,d).reduce((s,t)=>s+t.min,0);
 const startOf=d=>S.start[d]||420;
 const isPub=d=>d<=TODAY||!!S.published[d];
-const PLANOPS=['setArea','setStart','taskAdd','taskUpdate','taskRemove','reqAssign','reqUnassign','truckCrewSet','truckMove','setNote'];
+const PLANOPS=['setArea','setStart','taskAdd','taskUpdate','taskRemove','reqAssign','reqUnassign','truckCrewSet','truckMove','setNote','extraAdd','extraRemove','alsoSet'];
 const chgAt=d=>(S.chg&&S.chg[d])||'';
 function chgTxt(c){const m=/(\d{4}-\d\d-\d\d)[ T](\d+):(\d+)/.exec(c||'');if(!m)return'';const t=fT(+m[2]*60+ +m[3]);return m[1]===TODAY?t:dShort(m[1])+' '+t}
 function seenGet(pid,d){try{return localStorage.getItem('pdd_seen_'+pid+'_'+d)||''}catch(e){return''}}
@@ -564,8 +565,14 @@ function status(d){if(d<TODAY)return'done';if(d===TODAY||S.published[d])return'p
 const stLabel=st=>({done:L('Completado','Done'),published:L('Publicado','Published'),ready:L('Por publicar','To publish'),draft:L('Borrador','Draft')})[st];
 const crew=(d,a)=>PX.filter(p=>areaOf(p.id,d)===a);
 const NOR='__noriego',noRiego=d=>((S.assign[d]||{})[NOR])==='WATER',wcrew=d=>(noRiego(d)?[{id:NOR,name:'No Riego'}]:[]).concat(crew(d,'WATER'));
-const crewH=(d,a)=>a==='OF'?crew(d,'OF').concat(crew(d,'QC')):crew(d,a);
-const areaHave=(d,a)=>crewH(d,a).reduce((s,p)=>s+Math.max(0,SHIFT-(a==='WATER'?0:taskMin(p.id,d)))/60,0);
+const xs=(d,a)=>(S.extras||[]).filter(x=>x.date===d&&x.area===a).map(x=>({id:x.id,name:x.name,extra:true}));
+const ALSOA=['OF','REC','QC','WATER','COUNT'];
+const alsoRows=(d,pid)=>{const pa=areaOf(pid,d);if(['REST','VAC','NONE'].includes(pa))return [];return (S.also||[]).filter(x=>x.date===d&&x.pid===pid&&x.area!==pa&&ALSOA.includes(x.area))};
+const alsoOf=(d,a)=>(S.also||[]).filter(x=>x.date===d&&x.area===a&&PM[x.pid]&&PM[x.pid].name&&alsoRows(d,x.pid).some(r=>r.area===a)).map(x=>PM[x.pid]);
+const nAreas=(pid,d)=>1+alsoRows(d,pid).length;
+const alsoNote=(pid,d)=>alsoRows(d,pid).map(r=>aS(r.area)).join(', ');
+const crewH=(d,a)=>a==='OF'?crew(d,'OF').concat(crew(d,'QC'),alsoOf(d,'OF'),alsoOf(d,'QC'),xs(d,'OF'),xs(d,'QC')):crew(d,a).concat(alsoOf(d,a),xs(d,a));
+const areaHave=(d,a)=>crewH(d,a).reduce((s,p)=>s+Math.max(0,SHIFT-(a==='WATER'?0:taskMin(p.id,d)))/60/(p.extra?1:nAreas(p.id,d)),0);
 function areaNeed(d,a){const m=META[d];if(!m)return null;if(a==='OF')return m.out?m.out[1]:(tonly(d)?null:0);if(a==='REC')return m.in?m.in[1]:(tonly(d)?null:0);if(a==='COUNT')return m.count?+(m.count*(m.csec||0.9)/3600).toFixed(1):null;return null}
 const areaUnits=(d,a)=>{const m=META[d]||{};return a==='OF'?(m.out?m.out[0]:null):a==='REC'?(m.in?m.in[0]:null):a==='COUNT'?(m.count||null):null};
 function estEnd(d,a){const need=areaNeed(d,a);if(!need)return null;const eff=areaHave(d,a)/7.5;if(eff<=0)return null;const h=need/eff;return startOf(d)+h*60+(h>4&&a!=='COUNT'?30:0)}
@@ -866,7 +873,9 @@ function areaBlock(d,a,ro,min){
  let slots='';
  for(let i=0;i<n;i++){const p=c[i];slots+=`<tr><th class="slotn">${i+1}</th><td><select class="slot" data-a="${a}" data-cur="${p?p.id:''}" ${ro?'disabled':''} aria-label="${aS(a)} ${i+1}">${slotOpts(d,a,p?p.id:'')}</select></td></tr>`}
  let qc='';if(a==='OF'){const q=crew(d,'QC'),qn=Math.max(1,q.length);qc=`<tr class="shc"><th colspan="2">${chip('QC')} ${aL('QC')}</th></tr>`;for(let i=0;i<qn;i++){const pp=q[i];qc+=`<tr><th class="slotn">${i+1}</th><td><select class="slot" data-a="QC" data-cur="${pp?pp.id:''}" ${ro?'disabled':''} aria-label="QC ${i+1}">${slotOpts(d,'QC',pp?pp.id:'')}</select></td></tr>`}}
- return `<table class="sh blk b-${a}"><tbody><tr class="shh"><th colspan="2">${chip(a)} ${ttl}<span class="shcount">${ch.length} ${ch.length===1?L('persona','person'):L('personas','people')}</span></th></tr>${rows}<tr class="shc"><th colspan="2">${L('Equipo','Team members')}</th></tr>${slots}${qc}</tbody></table>${a==='REC'?truckBlock(d,ro):''}`;
+ const xl=xs(d,a)||[];const xrow=`<tr class="shc"><th colspan="2">${L('Personas extra (solo este día)','Extra people (this day only)')}</th></tr><tr><td colspan="2">${xl.map(x=>`<span class="nm">${esc(x.name)}${ro?'':`<button class="x" data-act="extraDel" data-id="${x.id}" data-d="${d}" aria-label="remove">×</button>`}</span>`).join('')||`<span class="muted">—</span>`}${ro?'':`<form class="xform" data-form="addextra" data-a="${a}" data-d="${d}"><input name="n" maxlength="30" placeholder="+ ${L('Agregar nombre','Add name')}" aria-label="${L('Nombre','Name')}" autocomplete="off"><button class="btn sm" type="submit">${L('Agregar','Add')}</button></form>`}</td></tr>`;
+ const al=(a==='OF'?alsoOf(d,'OF').concat(alsoOf(d,'QC')):alsoOf(d,a));const arow=`<tr class="shc"><th colspan="2">${L('También aquí (tiempo compartido)','Also here (shared time)')}</th></tr><tr><td colspan="2">${al.map(q=>`<span class="nm">${esc(q.name)} <small class="muted">(${esc(aS(areaOf(q.id,d)))})</small>${ro?'':`<button class="x" data-act="alsoDel" data-p="${q.id}" data-a="${a}" data-d="${d}" aria-label="remove">×</button>`}</span>`).join('')||`<span class="muted">—</span>`}${ro?'':`<select class="sel addsel alsoadd" data-a="${a}" data-d="${d}" aria-label="add"><option value="">+ ${L('Agregar a alguien de otra área','Add someone from another area')}</option>${PX.filter(q=>!['REST','VAC','NONE'].includes(areaOf(q.id,d))&&areaOf(q.id,d)!==a&&!(S.also||[]).some(x=>x.date===d&&x.pid===q.id&&x.area===a)).map(q=>`<option value="${q.id}">${esc(q.name)} (${esc(aS(areaOf(q.id,d)).toLowerCase())})</option>`).join('')}</select>`}</td></tr>`;
+ return `<table class="sh blk b-${a}"><tbody><tr class="shh"><th colspan="2">${chip(a)} ${ttl}<span class="shcount">${ch.length} ${ch.length===1?L('persona','person'):L('personas','people')}</span></th></tr>${rows}<tr class="shc"><th colspan="2">${L('Equipo','Team members')}</th></tr>${slots}${qc}${arow}${xrow}</tbody></table>${a==='REC'?truckBlock(d,ro):''}`;
 }
 function slotOpts(d,a,cur){
  let o=`<option value="">—</option>`;
@@ -1073,6 +1082,7 @@ function planCard(pid,d){
  <div class="arrive"><span>${L('Entrada','Start')}</span><b>${fT(early?startOf(d)-30:startOf(d))}</b>${early?`<small>${L('30 min antes por Jail y Banderas Blancas','30 min early for Jail & white flags')}</small>`:''}</div>
  <div class="band a-${a}"><small>${L('Te toca','You\'re on')}</small><b>${aL(a)}</b><span>${L('Repórtate con','Report to')} ${reportTo(p,a)}</span></div>
  ${partOf(pid,d).map(o=>`<div class="callout" style="background:var(--surface-2);border-color:var(--line)"><div><b>${o.type==='early'?L('Sales temprano a las ','You leave early at ')+fT(o.tm):o.type==='late'?L('Entras tarde a las ','You come in late at ')+fT(o.tm):L('Cita','Appointment')+(o.tm?' · '+fT(o.tm):'')}</b>${o.note?` · ${esc(o.note)}`:''}</div></div>`).join('')}
+ ${alsoRows(d,pid).length?`<div class="goal">${L('También trabajas en','You also work in')}: <b>${esc(alsoNote(pid,d))}</b> · ${L('tu tiempo se reparte entre las áreas','your time is shared between the areas')}</div>`:''}
  ${trLine(pid,d)}
  ${units?`<div class="goal">${L('Meta del equipo','Crew goal')}: <b>${n0(units)} ${L('unidades','units')}</b>${e?` · ${L('terminar','finish')} ~<b>${fT(e)}</b>`:''}${a==='REC'&&META[d]&&META[d].from?` · ${L('llega','from')} ${META[d].from}`:''}</div>`:''}
  ${sec('first',L('Primero','First thing'))}${sec('time',L('A una hora exacta','At a set time'))}${sec('during',L('Durante el día','During the day'))}${sec('end',L('Antes de salir','Before you leave'))}
@@ -1119,11 +1129,13 @@ function rLead(pid){
   body+=updBanner(pid,d);
   if(d===NEXT&&!isPub(NEXT))body+=`<div class="draft">${L('Borrador: aún no publicado. Puede cambiar.','Draft: not published yet. It may change.')}</div>`;
   const main=areas.find(a=>areaUnits(d,a)!=null)||areas[0];
-  const cr=P.filter(q=>areas.includes(areaOf(q.id,d)));
+  const cr=P.filter(q=>areas.includes(areaOf(q.id,d))||alsoRows(d,q.id).some(r=>areas.includes(r.area)));
   const all=cr.flatMap(q=>dayTasks(q.id,d)),done=all.filter(t=>t.done).length;
   const units=areaUnits(d,main),e=estEnd(d,main),lv=level(d,main);
   body+=`<div class="plan-date">${dLong(d)}</div><div class="sum"><div><span>${aS(main)}</span><b>${units!=null?n0(units)+' u':'—'}</b></div><div><span>${L('Fin estimado','Est. finish')}</span><b class="lv-${lv}">${e?fT(e):'—'}</b></div><div><span>${L('Equipo','Crew')}</span><b>${cr.length}</b></div><div><span>${L('Tareas','Tasks')}</span><b>${done}/${all.length}</b></div><div class="prog"><i style="width:${all.length?done/all.length*100:0}%"></i></div>${main==='REC'&&META[d]&&META[d].from?`<div style="grid-column:1/-1"><span>${L('Llega','Incoming')}</span><b style="font-size:18px">${META[d].from}</b></div>`:''}</div>`;
-  body+=cr.map(q=>{const ts=dayTasks(q.id,d);return `<div class="crew"><div class="crew-h"><b>${q.name}</b>${chip(areaOf(q.id,d))}</div>${trTag(q.id,d)}${ts.map(taskBtn).join('')||`<p class="fine">${L('Trabajo del área','Area work')}</p>`}</div>`}).join('');
+  const exl=areas.flatMap(a=>xs(d,a));
+  body+=exl.map(q=>`<div class="crew"><div class="crew-h"><b>${esc(q.name)}</b><span class="chip">${L('Extra','Extra')}</span></div><p class="fine">${L('Persona extra de hoy','Extra person for today')}</p></div>`).join('');
+  body+=cr.map(q=>{const ts=dayTasks(q.id,d);return `<div class="crew"><div class="crew-h"><b>${q.name}</b>${chip(areaOf(q.id,d))}</div>${alsoRows(d,q.id).length?`<div class="trtag">${L('También en','Also in')}: <b>${esc(alsoNote(q.id,d))}</b></div>`:''}${trTag(q.id,d)}${ts.map(taskBtn).join('')||`<p class="fine">${L('Trabajo del área','Area work')}</p>`}</div>`}).join('');
   const outs=P.filter(q=>q.dept===vd&&['REST','VAC'].includes(areaOf(q.id,d)));
   const away=P.filter(q=>q.dept===vd&&!areas.includes(areaOf(q.id,d))&&!['REST','VAC'].includes(areaOf(q.id,d)));
   body+=`<div class="card" style="font-size:14px">${outs.length?`<div><b>${L('Fuera','Out')}:</b> ${outs.map(q=>`${q.name} (${aS(areaOf(q.id,d)).toLowerCase()})`).join(', ')}</div>`:''}${away.length?`<div><b>${L('Prestados a otra área','Loaned to another area')}:</b> ${away.map(q=>`${q.name} → ${aS(areaOf(q.id,d))}`).join(', ')}</div>`:''}${!outs.length&&!away.length?L('Todo tu equipo está contigo.','Your whole crew is with you.'):''}</div>`;
@@ -1289,7 +1301,7 @@ function applyState(st){
  PM=new Proxy(base,{get:(t,k)=>t[k]||(typeof k==='string'?{id:k,name:k,dept:'',role:'member',job:'',home:'NONE',rest:[],satWork:false,sunWork:false}:undefined)});
  META=st.meta||{};JOBS=st.jobs||{};S.pick=st.pick||null;MGR=st.mgr||'Cesly';
  S.assign={};for(const d in st.schedule){S.assign[d]=Object.assign({},st.schedule[d]);for(const k in S.assign[d])if(S.assign[d][k]==='GEN')S.assign[d][k]='TASKS'}
- S.auto=st.auto||S.auto||[];S.rules=st.rules||S.rules||{rows:[],log:[]};S.tasks=st.tasks.map(t=>Object.assign({tm:0},t));S.off=st.off;S.reqs=st.reqs;S.recurring=st.recurring;S.truck=st.truck||{roles:[],crew:{}};S.training=st.training||S.training||[];
+ S.auto=st.auto||S.auto||[];S.rules=st.rules||S.rules||{rows:[],log:[]};S.tasks=st.tasks.map(t=>Object.assign({tm:0},t));S.off=st.off;S.reqs=st.reqs;S.recurring=st.recurring;S.truck=st.truck||{roles:[],crew:{}};S.extras=st.extras||[];S.also=st.also||[];S.training=st.training||S.training||[];
  S.published={};S.start={};S.chg={};for(const d in st.plan){S.published[d]=st.plan[d].published;S.chg[d]=st.plan[d].changed||'';S.start[d]=st.plan[d].start;if(st.plan[d].note){META[d]=META[d]||{};META[d].note=[st.plan[d].note,st.plan[d].note]}}
  S.me=st.me;S.role=st.me.role;S.pid=st.me.id;S.version=st.version;
  if(!S.dayDate||!ALLDAYS.includes(S.dayDate))S.dayDate=ALLDAYS.includes(NEXT)?NEXT:ALLDAYS[0];
@@ -1672,6 +1684,8 @@ const ACT={
  trDown:ds=>{trMove(ds.id,1)},
  rday:ds=>{const r=S.recurring.find(x=>x.id===ds.id),w=+ds.w;r.days=r.days.includes(w)?r.days.filter(x=>x!==w):[...r.days,w].sort((a,b)=>a-b);regen(r);op('recUpdate',{id:r.id,days:r.days})},
  rdel:ds=>{S.recurring=S.recurring.filter(x=>x.id!==ds.id);S.tasks=S.tasks.filter(t=>!(t.recId===ds.id&&t.date>TODAY));op('recDelete',{id:ds.id});toast(L('Tarea recurrente eliminada desde mañana','Recurring task removed from tomorrow on'))},
+ alsoDel:ds=>{S.also=(S.also||[]).filter(x=>!(x.date===ds.d&&x.pid===ds.p&&x.area===ds.a));op('alsoSet',{date:ds.d,pid:ds.p,area:ds.a,on:false})},
+ extraDel:ds=>{S.extras=(S.extras||[]).filter(x=>x.id!==ds.id);op('extraRemove',{id:ds.id,date:ds.d})},
  unrest:ds=>{const p=PM[ds.p];setArea(S.dayDate,p.id,tonly(S.dayDate)?(dow(S.dayDate)===0?(p.sunWork?'TASKS':'REST'):'NONE'):p.home)}
 };
 document.addEventListener('click',e=>{
@@ -1693,6 +1707,7 @@ document.addEventListener('change',e=>{
  else if(id==='addRest'){if(e.target.value){setArea(S.dayDate,e.target.value,'REST');render()}}
  else if(id==='pullReq'){if(e.target.value){const r=S.reqs.find(x=>x.id===e.target.value);const t=addTask('',S.dayDate,r.est,'during',r.es,r.en,'req','',r.from);t.reqId=r.id;Object.assign(r,{status:'assigned',pid:'',date:S.dayDate});op('reqAssign',{id:r.id,pid:'',date:S.dayDate,min:r.est,when:'during',taskId:t.id});toast(L('Solicitud agregada · elige la persona','Request added · pick a person'));render()}}
  else if(cl.contains('slot')){const d=e.target.dataset.d||S.dayDate,a=e.target.dataset.a,cur=e.target.dataset.cur,v=e.target.value;if(cur&&cur!==v)setArea(d,cur,(v===NOR&&cur!==NOR)?'TASKS':'NONE');if(v)setArea(d,v,a);render()}
+ else if(cl.contains('alsoadd')){const v=e.target.value,d=e.target.dataset.d,a=e.target.dataset.a;if(!v)return;S.also=S.also||[];if(!S.also.some(x=>x.date===d&&x.pid===v&&x.area===a)){S.also.push({date:d,pid:v,area:a});op('alsoSet',{date:d,pid:v,area:a,on:true});toast(L('Agregado a esta área','Added to this area'))}render()}
  else if(cl.contains('tperson')&&e.target.value==='ALL'){const t=S.tasks.find(x=>x.id===e.target.dataset.id),ws=workingOn(t.date);if(!ws.length){toast(L('Nadie trabaja ese día.','No one is working that day.'),4000);render();return}
   t.pid=ws[0].id;op('taskUpdate',{id:t.id,pid:t.pid});ws.slice(1).forEach(q=>{const x=addTask(q.id,t.date,t.min,t.when,t.es,t.en,t.src,t.note,t.from);op('taskAdd',{id:x.id,date:x.date,pid:x.pid,min:x.min,when:x.when,es:x.es,en:x.en,src:x.src})});toast(L(`Tarea asignada a ${ws.length} personas`,`Task assigned to ${ws.length} people`));render()}
  else if(cl.contains('tperson')){const t=S.tasks.find(x=>x.id===e.target.dataset.id);if(!offGuard(e.target.value,t.date))return;t.pid=e.target.value;if(t.pid&&dow(t.date)===6&&['REST','NONE'].includes(areaOf(t.pid,t.date))){(S.assign[t.date]=S.assign[t.date]||{})[t.pid]='TASKS'}if(t.reqId){const r=S.reqs.find(x=>x.id===t.reqId);if(r)r.pid=t.pid}op('taskUpdate',{id:t.id,pid:t.pid});render()}
@@ -1738,6 +1753,7 @@ document.addEventListener('submit',e=>{
   if(jid&&JOBS[jid]&&E.t_es){const rd=v=>v.split('\n').map(x=>x.trim()).filter(Boolean),mk=l=>({t:E['t_'+l].value.trim(),p:E['p_'+l].value.trim(),r:rd(E['r_'+l].value),g:rd(E['g_'+l].value),to:E['to_'+l].value.trim()});
    const ja={id:jid,es:mk('es'),en:mk('en')};JOBS[jid]={es:ja.es,en:ja.en};op('jobUpdate',ja)}
   S.teamEdit=false;toast(L('Guardado. Los días ya creados no cambian.','Saved. Days already created do not change.'))}
+ else if(k==='addextra'){const n=f.n.value.replace(/\s+/g,' ').trim().slice(0,30),d=f.dataset.d,a=f.dataset.a;if(!n)return;const x={id:rid('x'),date:d,area:a,name:n};(S.extras=S.extras||[]).push(x);op('extraAdd',{id:x.id,date:d,area:a,name:n});toast(L('Persona extra agregada','Extra person added'))}
  else if(k==='newrole'){const n=f.n.value.trim();if(!n)return;const id=rid('tr');S.truck.roles.push({id,name:n,sort:Math.max(0,...S.truck.roles.map(r=>r.sort))+1,active:true});op('truckRoleAdd',{id,name:n});toast(L('Puesto agregado','Position added'))}
  else if(k==='newrec'){const t=f.t.value.trim();if(!t)return;const days=[1,2,3,4,5,6,0].filter(w=>f['d'+w].checked);if(!days.length)return;const r={id:rid('rr'),es:t,en:t,days,pid:f.p.value,min:+f.m.value||30,when:f.w.value,tm:f.w.value==='time'?+f.tm.value:0};S.recurring.push(r);genRule(r,addDays(TODAY,1));op('recAdd',r);toast(L('Tarea recurrente agregada','Recurring task added'))}
  else if(k==='moff'){const isNew=f.dataset.id==='new',s=f.s.value;if(!s)return;let en=f.e&&f.e.value?f.e.value:s;if(en<s)en=s;const ty=f.type.value,pt=PARTIAL.includes(ty),tm=pt?+f.tm.value:0,note=f.note.value.trim();

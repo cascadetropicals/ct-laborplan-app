@@ -732,6 +732,7 @@ function offGuard(pid,d){const w=pid?offWhy(pid,d):'';if(!w)return true;
 function personOpts(d,cur,blank,short){
  let o=`<option value="">${blank}</option><option value="ALL">★ ${L('Todos los que trabajan','All working')}</option>`;
  for(const p of P){const a=effArea(p.id,d),ol=offLabel(p.id,d);o+=`<option value="${p.id}" ${p.id===cur?'selected':''}>${p.name}${ol||(short?(['REST','NONE'].includes(a)?' ('+aS(a).toLowerCase()+')':''):' · '+aS(a))}</option>`}
+ for(const p of PX.filter(x=>x.role==='manager'))o+=`<option value="${p.id}" ${p.id===cur?'selected':''}>${p.name} · ${L('Gerente','Manager')}</option>`;
  return o;
 }
 // ---- truck roles (Receiving, FL / CA)

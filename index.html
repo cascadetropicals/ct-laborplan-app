@@ -1104,9 +1104,11 @@ function lockCard(){return `<div class="lock">${ICON.lock}<h3>${L('Aún no publi
 
 /* ---------- LEAD ---------- */
 function rLead(pid){
- const p=PM[pid],tab=S.leadTab[pid]||'team',areas=p.dept==='REC'?['REC','COUNT']:['OF','QC'];
+ const p=PM[pid],tab=S.leadTab[pid]||'team',vd=(p.also&&p.also!==p.dept&&(S.leadDept||{})[pid]==='alt')?p.also:p.dept,areas=vd==='REC'?['REC','COUNT']:['OF','QC'];
+ const dsw=p.also&&p.also!==p.dept?`<div class="seg" style="align-self:flex-start">${[p.dept,p.also].map((x,k)=>`<button class="${(k===1)===(vd===p.also)?'on':''}" data-act="leadDept" data-v="${k?'alt':'own'}" data-p="${pid}">${x==='REC'?L('Recibo','Receiving'):x==='OF'?'Order Fulfillment':x}</button>`).join('')}</div>`:'';
  let body='';
  if(tab==='team'){
+  body+=dsw;
   const d=S.leadDay==='today'?TODAY:NEXT;
   body+=`<div class="seg" style="align-self:flex-start"><button class="${S.leadDay==='today'?'on':''}" data-act="leadDay" data-v="today">${L('Hoy','Today')}</button><button class="${S.leadDay==='tomorrow'?'on':''}" data-act="leadDay" data-v="tomorrow">${L('Mañana','Tomorrow')}</button></div>`;
   body+=updBanner(pid,d);
@@ -1117,13 +1119,13 @@ function rLead(pid){
   const units=areaUnits(d,main),e=estEnd(d,main),lv=level(d,main);
   body+=`<div class="plan-date">${dLong(d)}</div><div class="sum"><div><span>${aS(main)}</span><b>${units!=null?n0(units)+' u':'—'}</b></div><div><span>${L('Fin estimado','Est. finish')}</span><b class="lv-${lv}">${e?fT(e):'—'}</b></div><div><span>${L('Equipo','Crew')}</span><b>${cr.length}</b></div><div><span>${L('Tareas','Tasks')}</span><b>${done}/${all.length}</b></div><div class="prog"><i style="width:${all.length?done/all.length*100:0}%"></i></div>${main==='REC'&&META[d]&&META[d].from?`<div style="grid-column:1/-1"><span>${L('Llega','Incoming')}</span><b style="font-size:18px">${META[d].from}</b></div>`:''}</div>`;
   body+=cr.map(q=>{const ts=dayTasks(q.id,d);return `<div class="crew"><div class="crew-h"><b>${q.name}</b>${chip(areaOf(q.id,d))}</div>${ts.map(taskBtn).join('')||`<p class="fine">${L('Trabajo del área','Area work')}</p>`}</div>`}).join('');
-  const outs=P.filter(q=>q.dept===p.dept&&['REST','VAC'].includes(areaOf(q.id,d)));
-  const away=P.filter(q=>q.dept===p.dept&&!areas.includes(areaOf(q.id,d))&&!['REST','VAC'].includes(areaOf(q.id,d)));
+  const outs=P.filter(q=>q.dept===vd&&['REST','VAC'].includes(areaOf(q.id,d)));
+  const away=P.filter(q=>q.dept===vd&&!areas.includes(areaOf(q.id,d))&&!['REST','VAC'].includes(areaOf(q.id,d)));
   body+=`<div class="card" style="font-size:14px">${outs.length?`<div><b>${L('Fuera','Out')}:</b> ${outs.map(q=>`${q.name} (${aS(areaOf(q.id,d)).toLowerCase()})`).join(', ')}</div>`:''}${away.length?`<div><b>${L('Prestados a otra área','Loaned to another area')}:</b> ${away.map(q=>`${q.name} → ${aS(areaOf(q.id,d))}`).join(', ')}</div>`:''}${!outs.length&&!away.length?L('Todo tu equipo está contigo.','Your whole crew is with you.'):''}</div>`;
  } else if(tab==='mine'){body=planCard(pid,TODAY)}
  else if(tab==='week'){
-  const days=WEEKDAYS[0],ppl=P.filter(q=>q.dept===p.dept);
-  body=`<div class="card"><b>${L('Semana','Week')} ${WEEKS[0].n} · ${L(p.dept==='REC'?'Recibo':'Order Fulfillment',p.dept==='REC'?'Receiving':'Order Fulfillment')}</b><div class="scroll-x" style="border:0;margin-top:8px"><table class="mini"><thead><tr><th></th>${days.map(d=>`<th>${fD(d,{weekday:'narrow'})}<br>${parse(d).getDate()}</th>`).join('')}</tr></thead><tbody>${ppl.map(q=>`<tr><td><b>${q.name}</b></td>${days.map(d=>`<td>${chip(areaOf(q.id,d))}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="fine" style="margin-top:8px">${L('Solo lectura. Cesly hace los cambios.','Read-only. Cesly makes the changes.')}</p></div>`;
+  const days=WEEKDAYS[0],ppl=P.filter(q=>q.dept===vd);
+  body=dsw+`<div class="card"><b>${L('Semana','Week')} ${WEEKS[0].n} · ${L(vd==='REC'?'Recibo':'Order Fulfillment',vd==='REC'?'Receiving':'Order Fulfillment')}</b><div class="scroll-x" style="border:0;margin-top:8px"><table class="mini"><thead><tr><th></th>${days.map(d=>`<th>${fD(d,{weekday:'narrow'})}<br>${parse(d).getDate()}</th>`).join('')}</tr></thead><tbody>${ppl.map(q=>`<tr><td><b>${q.name}</b></td>${days.map(d=>`<td>${chip(areaOf(q.id,d))}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="fine" style="margin-top:8px">${L('Solo lectura. Cesly hace los cambios.','Read-only. Cesly makes the changes.')}</p></div>`;
  } else if(tab==='off')body=offForm(pid);
  else body=`<div class="card">${jobView(p.job)}</div>`;
  const head={team:L('Mi equipo','My crew'),mine:L('Mi plan de hoy','My plan today'),week:L('Semana del equipo','Crew week'),off:L('Tiempo libre','Time off'),job:L('Mi puesto','My job')}[tab];
@@ -1606,6 +1608,7 @@ const ACT={
  reqClose:ds=>{const r=S.reqs.find(x=>x.id===ds.id);if(!r||r.status!=='new')return;r.status='done';r.pid='';r.date=TODAY;S.openTask=null;op('reqClose',{id:r.id});toast(L('Solicitud cerrada como hecha.','Request closed as done.'),3000)},
  reqReopen:ds=>{const r=S.reqs.find(x=>x.id===ds.id);if(!r||r.status!=='done')return;r.status='new';r.date='';op('reqReopen',{id:r.id})},
  offOld:()=>{S.offOld=!S.offOld},
+ leadDept:ds=>{S.leadDept=S.leadDept||{};S.leadDept[ds.p]=ds.v==='alt'?'alt':'own'},
  dbUnas:ds=>{const t=S.tasks.find(x=>x.id===ds.id);if(!t)return;const r=t.reqId?S.reqs.find(x=>x.id===t.reqId):null;if(r){ACT.unassign({id:r.id});S.taskFilter=S.taskFilter;toast(L('Solicitud devuelta a Nuevas.','Request sent back to New.'),3000)}else{t.pid='';op('taskUpdate',{id:t.id,pid:''});toast(L('Tarea sin asignar.','Task unassigned.'),3000)}},
  dbCal:ds=>{setTimeout(()=>{const i=document.querySelector(`input.dbsel[data-id="${ds.id}"]`);if(i)dpOpen(i)},0)},
  dbMove:ds=>{const t=S.tasks.find(x=>x.id===ds.id),d=(S.dbPick||{})[ds.id];if(!t)return;if(!d){toast(L('Elige primero el día al que se mueve.','Pick the day to move it to first.'),3000);return}if(d===t.date||!ALLDAYS.includes(d)||d<TODAY){toast(L('Elige otro día.','Pick a different day.'),3000);return}if(!offGuard(t.pid,d))return;t.date=d;if(S.dbPick)delete S.dbPick[ds.id];op('taskUpdate',{id:t.id,date:d});toast(L(`Movida a ${dShort(d)}: ${title(t)}`,`Moved to ${dShort(d)}: ${title(t)}`),3500)},

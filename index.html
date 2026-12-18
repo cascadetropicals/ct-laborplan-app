@@ -246,6 +246,7 @@ input[type=date]{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://w
 .band small{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;opacity:.85}
 .band b{font-family:var(--display);font-size:26px;line-height:1.05}
 .band span{font-size:14px;font-weight:600;color:var(--ink)}
+.trtag{margin:2px 0 6px;font-size:13px}.trtag b{color:var(--leaf)}
 .goal{font-size:14px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 .tsec h4{font-family:var(--display);font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:4px 0 6px}
 .task{width:100%;display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:start;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:6px}
@@ -797,6 +798,9 @@ function trMove(id,dir){const a=S.truck.roles.filter(r=>r.active).sort((x,y)=>x.
 function trLine(pid,d){const l=(((S.truck||{}).crew||{})[d]||[]).filter(x=>x[2]===pid);if(!l.length)return '';
  const rm=Object.fromEntries(((S.truck&&S.truck.roles)||[]).map(r=>[r.id,r.name]));
  return `<div class="goal">${L('Tu puesto en el camión','Your truck position')}: <b>${l.map(x=>esc(rm[x[1]]||'?')+' · '+x[0]).join(', ')}</b></div>`}
+function trTag(pid,d){const l=(((S.truck||{}).crew||{})[d]||[]).filter(x=>x[2]===pid);if(!l.length)return '';
+ const rm=Object.fromEntries(((S.truck&&S.truck.roles)||[]).map(r=>[r.id,r.name]));
+ return `<div class="trtag">${L('Camión','Truck')}: <b>${l.map(x=>esc(rm[x[1]]||'?')+' · '+x[0]).join(', ')}</b></div>`}
 const isTr=(pid,k)=>(S.training||[]).some(x=>x.pid===pid&&x.key===k);
 function trainEditor(){
  const rs=((S.truck&&S.truck.roles)||[]).filter(r=>r.active).sort((a,b)=>a.sort-b.sort);
@@ -1118,7 +1122,7 @@ function rLead(pid){
   const all=cr.flatMap(q=>dayTasks(q.id,d)),done=all.filter(t=>t.done).length;
   const units=areaUnits(d,main),e=estEnd(d,main),lv=level(d,main);
   body+=`<div class="plan-date">${dLong(d)}</div><div class="sum"><div><span>${aS(main)}</span><b>${units!=null?n0(units)+' u':'—'}</b></div><div><span>${L('Fin estimado','Est. finish')}</span><b class="lv-${lv}">${e?fT(e):'—'}</b></div><div><span>${L('Equipo','Crew')}</span><b>${cr.length}</b></div><div><span>${L('Tareas','Tasks')}</span><b>${done}/${all.length}</b></div><div class="prog"><i style="width:${all.length?done/all.length*100:0}%"></i></div>${main==='REC'&&META[d]&&META[d].from?`<div style="grid-column:1/-1"><span>${L('Llega','Incoming')}</span><b style="font-size:18px">${META[d].from}</b></div>`:''}</div>`;
-  body+=cr.map(q=>{const ts=dayTasks(q.id,d);return `<div class="crew"><div class="crew-h"><b>${q.name}</b>${chip(areaOf(q.id,d))}</div>${ts.map(taskBtn).join('')||`<p class="fine">${L('Trabajo del área','Area work')}</p>`}</div>`}).join('');
+  body+=cr.map(q=>{const ts=dayTasks(q.id,d);return `<div class="crew"><div class="crew-h"><b>${q.name}</b>${chip(areaOf(q.id,d))}</div>${trTag(q.id,d)}${ts.map(taskBtn).join('')||`<p class="fine">${L('Trabajo del área','Area work')}</p>`}</div>`}).join('');
   const outs=P.filter(q=>q.dept===vd&&['REST','VAC'].includes(areaOf(q.id,d)));
   const away=P.filter(q=>q.dept===vd&&!areas.includes(areaOf(q.id,d))&&!['REST','VAC'].includes(areaOf(q.id,d)));
   body+=`<div class="card" style="font-size:14px">${outs.length?`<div><b>${L('Fuera','Out')}:</b> ${outs.map(q=>`${q.name} (${aS(areaOf(q.id,d)).toLowerCase()})`).join(', ')}</div>`:''}${away.length?`<div><b>${L('Prestados a otra área','Loaned to another area')}:</b> ${away.map(q=>`${q.name} → ${aS(areaOf(q.id,d))}`).join(', ')}</div>`:''}${!outs.length&&!away.length?L('Todo tu equipo está contigo.','Your whole crew is with you.'):''}</div>`;

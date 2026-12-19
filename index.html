@@ -765,15 +765,16 @@ function mvSel(d,o){const m=META[d]||{},e=(m.mf||[]).find(x=>x.o===o);
  if(!ok.length)return '';
  return `<span class="muted" style="font-size:11px">${o} ↔</span> <input type="date" class="trMv" data-d="${d}" data-o="${o}" data-ok="${ok.join(',')}" min="${ALLDAYS[0]}" max="${ALLDAYS[ALLDAYS.length-1]}" value="${d}" aria-label="${L('Mover','Move')} ${o}">`}
 const mvNote=d=>{const m=META[d]||{};return (m.mv||[]).map(x=>`<div class="muted mvnote">${x.o} ${L('movido a','moved to')} ${fDay(x.to)}</div>`).join('')+(m.mf||[]).map(x=>`<div class="muted mvnote">${x.o} ${L('desde','from')} ${fDay(x.from)}</div>`).join('')};
+const pnm=id=>{const x=(S.extras||[]).find(e=>e.id===id);return x?x.name+' ('+L('extra','extra')+')':PM[id].name};
 function truckBlock(d,ro){
  const os=trOrigins(d);if(!os.length)return '';
- const rs=trRoles(),ids0=crew(d,'REC').map(p=>p.id);let h='';
+ const rs=trRoles(),ids0=crewH(d,'REC').map(p=>p.id);let h='';
  for(const o of os){
   h+=`<table class="sh blk" style="margin-top:12px"><tbody><tr class="shh"><th colspan="2">${o} · ${L('Puestos del camión','Truck roles')}</th></tr>`;
   if(!rs.length)h+=`<tr><td colspan="2" class="muted">${L('Agrega puestos en Equipo y puestos > Puestos del camión.','Add positions in Team & jobs > Truck Roles.')}</td></tr>`;
   else if(!ids0.length&&!ro)h+=`<tr><td colspan="2" class="muted">${L('Primero pon gente en el equipo de Recibo.','First put people on the Receiving team.')}</td></tr>`;
   for(const r of rs){const ids=trPeople(d,o,r.id),free=ids0.filter(x=>!ids.includes(x));
-   h+=`<tr><th>${esc(r.name)}</th><td>${ids.map(x=>`<span class="nm">${PM[x].name}${ro?'':`<button class="x" data-act="trOff" data-d="${d}" data-o="${o}" data-r="${r.id}" data-p="${x}" aria-label="remove">×</button>`}</span>`).join('')}${ro||!free.length?'':`<select class="trAdd" data-d="${d}" data-o="${o}" data-r="${r.id}" aria-label="${esc(r.name)}"><option value="">+ ${L('Agregar','Add')}</option>${free.map(x=>`<option value="${x}">${PM[x].name}</option>`).join('')}</select>`}</td></tr>`}
+   h+=`<tr><th>${esc(r.name)}</th><td>${ids.map(x=>`<span class="nm">${esc(pnm(x))}${ro?'':`<button class="x" data-act="trOff" data-d="${d}" data-o="${o}" data-r="${r.id}" data-p="${x}" aria-label="remove">×</button>`}</span>`).join('')}${ro||!free.length?'':`<select class="trAdd" data-d="${d}" data-o="${o}" data-r="${r.id}" aria-label="${esc(r.name)}"><option value="">+ ${L('Agregar','Add')}</option>${free.map(x=>`<option value="${x}">${esc(pnm(x))}</option>`).join('')}</select>`}</td></tr>`}
   h+=`</tbody></table>`}
  return h;
 }
@@ -1145,6 +1146,9 @@ function rLead(pid){
  else if(tab==='week'){
   const days=WEEKDAYS[0],ppl=P.filter(q=>q.dept===vd);
   body=dsw+`<div class="card"><b>${L('Semana','Week')} ${WEEKS[0].n} · ${L(vd==='REC'?'Recibo':'Order Fulfillment',vd==='REC'?'Receiving':'Order Fulfillment')}</b><div class="scroll-x" style="border:0;margin-top:8px"><table class="mini"><thead><tr><th></th>${days.map(d=>`<th>${fD(d,{weekday:'narrow'})}<br>${parse(d).getDate()}</th>`).join('')}</tr></thead><tbody>${ppl.map(q=>`<tr><td><b>${q.name}</b></td>${days.map(d=>`<td>${chip(areaOf(q.id,d))}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="fine" style="margin-top:8px">${L('Solo lectura. Cesly hace los cambios.','Read-only. Cesly makes the changes.')}</p></div>`;
+  {const wd=days.filter(d=>dow(d)>=1&&dow(d)<=5),dn=d=>fD(d,{weekday:'short'})+' '+parse(d).getDate();
+   const rows=ppl.map(q=>{const it=[];wd.forEach(d=>{const w=offWhy(q.id,d);if(w)it.push(`<span class="nm${d<TODAY?' muted':''}"><b>${esc(dn(d))}</b> ${w==='VAC'?L('Tiempo libre','Time off'):L('Día libre','Day off')}</span>`);else if(!['REST','VAC'].includes(areaOf(q.id,d)))partOf(q.id,d).forEach(o=>it.push(`<span class="nm${d<TODAY?' muted':''}"><b>${esc(dn(d))}</b> ${o.type==='early'?L('sale temprano ','leaves early ')+fT(o.tm):o.type==='late'?L('entra tarde ','in late ')+fT(o.tm):L('cita','appointment')+(o.tm?' '+fT(o.tm):'')}</span>`))});return it.length?`<tr><td><b>${esc(q.name)}</b></td><td>${it.join(' ')}</td></tr>`:''}).join('');
+   body+=`<div class="card"><b>${L('Fuera esta semana','Off this week')} · ${L(vd==='REC'?'Recibo':'Order Fulfillment',vd==='REC'?'Receiving':'Order Fulfillment')}</b><p class="fine" style="margin:2px 0 6px">${L('Lunes a viernes. Solo este equipo.','Monday to Friday. This team only.')}</p>${rows?`<table class="mini"><tbody>${rows}</tbody></table>`:`<p class="muted" style="margin:0">${L('Nadie está fuera esta semana.','Nobody is off this week.')}</p>`}</div>`}
  } else if(tab==='off')body=offForm(pid);
  else body=`<div class="card">${jobView(p.job)}</div>`;
  const head={team:L('Mi equipo','My crew'),mine:L('Mi plan de hoy','My plan today'),week:L('Semana del equipo','Crew week'),off:L('Tiempo libre','Time off'),job:L('Mi puesto','My job')}[tab];

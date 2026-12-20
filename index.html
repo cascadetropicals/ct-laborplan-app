@@ -680,10 +680,11 @@ function mDay(){
  let h=`<div class="dayhdr"><div class="l"><button class="btn sm" data-act="goDay" data-d="${prev||d}" ${prev?'':'disabled'} aria-label="prev">‹</button><h3>${dLong(d)}</h3><button class="btn sm" data-act="goDay" data-d="${next||d}" ${next?'':'disabled'} aria-label="next">›</button><span class="pill st-${st}">${stLabel(st)}</span></div>
  <div class="l"><label style="flex-direction:row;align-items:center;gap:6px">${L('Entrada','Start')}<select id="startSel" class="sel" style="width:auto" ${st==='done'?'disabled':''}>${[360,390,420,450].map(v=>`<option value="${v}" ${startOf(d)===v?'selected':''}>${fT(v)}</option>`).join('')}</select></label>
  ${st!=='done'&&!S.published[d]&&d>=TODAY?`<button class="btn primary" data-act="genPlan">${L('Generar plan','Generate plan')}</button>`:''}
- ${d===NEXT&&!S.published[d]?`<button class="btn primary" data-act="publish">${L('Publicar plan','Publish plan')}</button>`:''}</div></div>`;
- if(st==='draft')h+=`<p class="muted" style="margin:0">${L('Borrador. Se publica el día anterior, después de tu revisión.','Draft. It gets published the day before, after your review.')}</p>`;
+ ${d>TODAY&&!S.published[d]?`<button class="btn primary" data-act="publish">${L('Publicar plan','Publish plan')}</button>`:''}</div></div>`;
+ if(st==='draft')h+=`<p class="muted" style="margin:0">${L('Borrador. Publícalo cuando quieras, después de tu revisión.','Draft. Publish it whenever you are ready, after your review.')}</p>`;
  if(st==='published'&&d>TODAY)h+=`<p class="muted lv-good" style="margin:0">${L('Publicado. El equipo ya lo ve en su teléfono y en el kiosko.','Published. The team can see it on their phones and the kiosk.')}${chgAt(d)?` <b class="lv-warn">${L('Actualizado a las','Updated at')} ${chgTxt(chgAt(d))}. ${L('Quien ya lo vio verá un aviso amarillo.','Anyone who saw it earlier gets a yellow notice.')}</b>`:''}</p>`;
  if(st!=='done')h+=`<label style="max-width:560px">${L('Nota del día (la ve el equipo)','Day note (the team sees it)')}<input id="dayNote" maxlength="300" value="${esc(m.note?m.note[0]:'')}" placeholder="${L('Ej. Junta Lean 9:10 AM','e.g. Lean meeting 9:10 AM')}"></label>`;
+ if(st!=='done'){const nl=(S.pnotes||[]).filter(n=>n.start<=d&&d<=n.end);h+=`<div class="card" style="max-width:640px"><b>${L('Notas privadas','Private notes')}</b><p class="fine" style="margin:2px 0 8px">${L('Solo las ve esa persona (y tú). Se ven en su plan en cuanto las guardas, sin esperar a publicar.','Only that person (and you) can see them. They show on their plan as soon as you save, without waiting for Publish.')}</p>${nl.map(n=>`<div class="row-between" style="margin:0 0 6px;gap:8px"><span><b>${esc(PM[n.pid]?PM[n.pid].name:'?')}</b> <small class="muted">${n.start===n.end?dMD(n.start):dMD(n.start)+' – '+dMD(n.end)}</small><br>${esc(n.text)}</span><button class="btn sm" data-act="noteDel" data-id="${n.id}" aria-label="remove">×</button></div>`).join('')||`<p class="muted" style="margin:0 0 8px">${L('Sin notas privadas para este día.','No private notes for this day.')}</p>`}<form class="pform" data-form="addnote" style="display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end"><label style="flex:1;min-width:130px">${L('Para','For')}<select name="p" class="sel"><option value="">—</option>${P.map(q=>`<option value="${q.id}">${esc(q.name)}</option>`).join('')}</select></label><label>${L('Desde','From')}<input type="date" name="from" value="${d}"></label><label>${L('Hasta','To')}<input type="date" name="to" value="${d}"></label><label style="flex:3;min-width:200px">${L('Nota','Note')}<input name="t" maxlength="300" autocomplete="off" placeholder="${L('Ej. Ven a mi oficina a las 8','e.g. Come see me at 8')}"></label><button class="btn primary" type="submit">${L('Guardar','Save')}</button></form></div>`}
  if(m.note)h+=`<div class="callout" style="background:var(--surface-2);border-color:var(--line)"><div><b>${L('Nota del día','Day note')}: ${L(m.note[0],m.note[1])}</b></div></div>`;
  h+=sheetView(d,st);
  if(st!=='done'){
@@ -1069,6 +1070,8 @@ function jobView(job){
 }
 
 /* ---------- PHONE: shared ---------- */
+const notesFor=(pid,d)=>(S.pnotes||[]).filter(n=>n.pid===pid&&n.start<=d&&d<=n.end);
+const pnBox=(pid,d)=>notesFor(pid,d).map(n=>`<div class="callout" style="background:var(--surface-2);border:2px solid var(--warn)"><div><b>${L('Nota privada','Private note')}:</b> ${esc(n.text)}</div></div>`).join('');
 function planCard(pid,d){
  const p=PM[pid],a=areaOf(pid,d);
  if(a==='VAC')return `<div class="offcard"><h3>${L('Estás de vacaciones','You\'re on vacation')}</h3><p>${cap(dLong(d))}</p><p class="muted">${L('¡Disfruta tu descanso!','Enjoy your time off!')}</p></div>`;
@@ -1110,8 +1113,8 @@ function tabbar(items,cur,act){return `<nav class="tabbar" style="grid-template-
 function rMember(pid){
  const p=PM[pid],tab=S.memTab;
  let body='';
- if(tab==='today')body=updBanner(pid,TODAY)+planCard(pid,TODAY);
- else if(tab==='tomorrow')body=(isPub(NEXT)||([0,6].includes(dow(NEXT))&&['REST','NONE'].includes(areaOf(pid,NEXT))&&!dayTasks(pid,NEXT).length))?updBanner(pid,NEXT)+planCard(pid,NEXT):lockCard();
+ if(tab==='today')body=updBanner(pid,TODAY)+pnBox(pid,TODAY)+planCard(pid,TODAY);
+ else if(tab==='tomorrow')body=(isPub(NEXT)||([0,6].includes(dow(NEXT))&&['REST','NONE'].includes(areaOf(pid,NEXT))&&!dayTasks(pid,NEXT).length))?updBanner(pid,NEXT)+pnBox(pid,NEXT)+planCard(pid,NEXT):lockCard();
  else if(tab==='off')body=offForm(pid);
  else body=`<div class="card">${jobView(p.job)}</div>`;
  return `<div class="appbar"><small>${L('Hola','Hi')}, ${p.name}</small><h3>${({today:L('Mi plan de hoy','My plan today'),tomorrow:L('Mañana','Tomorrow'),off:L('Tiempo libre','Time off'),job:L('Mi puesto','My job')})[tab]}</h3></div><div class="scr" data-keep="scr">${body}</div>${tabbar([['today',L('Hoy','Today'),'today'],['tomorrow',L('Mañana','Tomorrow'),'tomorrow'],['off',L('Libre','Time off'),'off'],['job',L('Puesto','My job'),'job']],tab,'memTab')}`;
@@ -1126,6 +1129,7 @@ function rLead(pid){
  if(tab==='team'){
   body+=dsw;
   const d=S.leadDay==='today'?TODAY:NEXT;
+  body+=pnBox(pid,d);
   body+=`<div class="seg" style="align-self:flex-start"><button class="${S.leadDay==='today'?'on':''}" data-act="leadDay" data-v="today">${L('Hoy','Today')}</button><button class="${S.leadDay==='tomorrow'?'on':''}" data-act="leadDay" data-v="tomorrow">${L('Mañana','Tomorrow')}</button></div>`;
   {const oa=areaOf(pid,d);if(oa==='VAC'||oa==='REST')body+=`<div class="callout" style="background:var(--surface-2);border:2px solid var(--warn);flex-direction:column;align-items:flex-start"><b style="font-size:16px">${oa==='VAC'?L('Estás de vacaciones','You are on vacation'):L('Hoy descansas','You are off')} · ${cap(dLong(d))}</b><span class="muted">${oa==='VAC'?L('No estás en el plan de este día. Lo de abajo es solo para que lo veas.','You are not on the plan for this day. What is below is only for you to look at.'):L('No estás programado(a) este día. Lo de abajo es solo para que lo veas.','You are not scheduled this day. What is below is only for you to look at.')}</span></div>`}
   if(!['VAC','REST'].includes(areaOf(pid,d)))body+=partOf(pid,d).map(o=>`<div class="callout" style="background:var(--surface-2);border:2px solid var(--warn)"><div><b>${o.type==='early'?L('Sales temprano a las ','You leave early at ')+fT(o.tm):o.type==='late'?L('Entras tarde a las ','You come in late at ')+fT(o.tm):L('Cita','Appointment')+(o.tm?' · '+fT(o.tm):'')} · ${cap(dLong(d))}</b>${o.note?` · ${esc(o.note)}`:''}</div></div>`).join('');
@@ -1142,7 +1146,7 @@ function rLead(pid){
   const outs=P.filter(q=>q.dept===vd&&['REST','VAC'].includes(areaOf(q.id,d)));
   const away=P.filter(q=>q.dept===vd&&!areas.includes(areaOf(q.id,d))&&!['REST','VAC'].includes(areaOf(q.id,d)));
   body+=`<div class="card" style="font-size:14px">${outs.length?`<div><b>${L('Fuera','Out')}:</b> ${outs.map(q=>`${q.name} (${aS(areaOf(q.id,d)).toLowerCase()})`).join(', ')}</div>`:''}${away.length?`<div><b>${L('Prestados a otra área','Loaned to another area')}:</b> ${away.map(q=>`${q.name} → ${aS(areaOf(q.id,d))}`).join(', ')}</div>`:''}${!outs.length&&!away.length?L('Todo tu equipo está contigo.','Your whole crew is with you.'):''}</div>`;
- } else if(tab==='mine'){body=planCard(pid,TODAY)}
+ } else if(tab==='mine'){body=pnBox(pid,TODAY)+planCard(pid,TODAY)}
  else if(tab==='week'){
   const days=WEEKDAYS[0],wd=days.filter(d=>dow(d)>=1&&dow(d)<=5),dn=d=>fD(d,{weekday:'short'})+' '+parse(d).getDate();
   const dl=dv=>dv==='REC'?L('Recibo','Receiving'):dv==='OF'?'Order Fulfillment':dv;
@@ -1320,7 +1324,7 @@ function applyState(st){
  PM=new Proxy(base,{get:(t,k)=>t[k]||(typeof k==='string'?{id:k,name:k,dept:'',role:'member',job:'',home:'NONE',rest:[],satWork:false,sunWork:false}:undefined)});
  META=st.meta||{};JOBS=st.jobs||{};S.pick=st.pick||null;MGR=st.mgr||'Cesly';
  S.assign={};for(const d in st.schedule){S.assign[d]=Object.assign({},st.schedule[d]);for(const k in S.assign[d])if(S.assign[d][k]==='GEN')S.assign[d][k]='TASKS'}
- S.auto=st.auto||S.auto||[];S.rules=st.rules||S.rules||{rows:[],log:[]};S.tasks=st.tasks.map(t=>Object.assign({tm:0},t));S.off=st.off;S.reqs=st.reqs;S.recurring=st.recurring;S.truck=st.truck||{roles:[],crew:{}};S.extras=st.extras||[];S.also=st.also||[];S.training=st.training||S.training||[];
+ S.auto=st.auto||S.auto||[];S.rules=st.rules||S.rules||{rows:[],log:[]};S.tasks=st.tasks.map(t=>Object.assign({tm:0},t));S.off=st.off;S.reqs=st.reqs;S.recurring=st.recurring;S.truck=st.truck||{roles:[],crew:{}};S.extras=st.extras||[];S.also=st.also||[];S.pnotes=st.pnotes||[];S.training=st.training||S.training||[];
  S.published={};S.start={};S.chg={};for(const d in st.plan){S.published[d]=st.plan[d].published;S.chg[d]=st.plan[d].changed||'';S.start[d]=st.plan[d].start;if(st.plan[d].note){META[d]=META[d]||{};META[d].note=[st.plan[d].note,st.plan[d].note]}}
  S.me=st.me;S.role=st.me.role;S.pid=st.me.id;S.version=st.version;
  if(!S.dayDate||!ALLDAYS.includes(S.dayDate))S.dayDate=ALLDAYS.includes(NEXT)?NEXT:ALLDAYS[0];
@@ -1704,6 +1708,7 @@ const ACT={
  rday:ds=>{const r=S.recurring.find(x=>x.id===ds.id),w=+ds.w;r.days=r.days.includes(w)?r.days.filter(x=>x!==w):[...r.days,w].sort((a,b)=>a-b);regen(r);op('recUpdate',{id:r.id,days:r.days})},
  rdel:ds=>{S.recurring=S.recurring.filter(x=>x.id!==ds.id);S.tasks=S.tasks.filter(t=>!(t.recId===ds.id&&t.date>TODAY));op('recDelete',{id:ds.id});toast(L('Tarea recurrente eliminada desde mañana','Recurring task removed from tomorrow on'))},
  alsoDel:ds=>{S.also=(S.also||[]).filter(x=>!(x.date===ds.d&&x.pid===ds.p&&x.area===ds.a));op('alsoSet',{date:ds.d,pid:ds.p,area:ds.a,on:false})},
+ noteDel:ds=>{S.pnotes=(S.pnotes||[]).filter(x=>x.id!==ds.id);op('noteRemove',{id:ds.id})},
  extraDel:ds=>{S.extras=(S.extras||[]).filter(x=>x.id!==ds.id);op('extraRemove',{id:ds.id,date:ds.d})},
  unrest:ds=>{const p=PM[ds.p];setArea(S.dayDate,p.id,tonly(S.dayDate)?(dow(S.dayDate)===0?(p.sunWork?'TASKS':'REST'):'NONE'):p.home)}
 };
@@ -1725,7 +1730,7 @@ document.addEventListener('change',e=>{
  else if(id==='dayNote'){const v=e.target.value.trim(),d=S.dayDate;META[d]=META[d]||{};META[d].note=v?[v,v]:null;op('setNote',{date:d,note:v});render()}
  else if(id==='addRest'){if(e.target.value){setArea(S.dayDate,e.target.value,'REST');render()}}
  else if(id==='pullReq'){if(e.target.value){const r=S.reqs.find(x=>x.id===e.target.value);const t=addTask('',S.dayDate,r.est,'during',r.es,r.en,'req','',r.from);t.reqId=r.id;Object.assign(r,{status:'assigned',pid:'',date:S.dayDate});op('reqAssign',{id:r.id,pid:'',date:S.dayDate,min:r.est,when:'during',taskId:t.id});toast(L('Solicitud agregada · elige la persona','Request added · pick a person'));render()}}
- else if(cl.contains('slot')){const d=e.target.dataset.d||S.dayDate,a=e.target.dataset.a,cur=e.target.dataset.cur,v=e.target.value;if(cur&&cur!==v)setArea(d,cur,(v===NOR&&cur!==NOR)?'TASKS':'NONE');if(v)setArea(d,v,a);render()}
+ else if(cl.contains('slot')){const d=e.target.dataset.d||S.dayDate,a=e.target.dataset.a,cur=e.target.dataset.cur,v=e.target.value;if(cur&&cur!==v)setArea(d,cur,(v===NOR&&cur!==NOR)?'TASKS':'NONE');if(v&&v!==NOR&&PM[v]){const pa=areaOf(v,d);if(pa!==a&&['OF','REC','QC','WATER','COUNT'].includes(pa)&&ALSOA.includes(a)){S.also=S.also||[];if(!S.also.some(x=>x.date===d&&x.pid===v&&x.area===a)){S.also.push({date:d,pid:v,area:a});op('alsoSet',{date:d,pid:v,area:a,on:true})}toast(L(PM[v].name+' comparte su tiempo con '+aS(a),PM[v].name+' now shares time with '+aS(a)));render();return}}if(v)setArea(d,v,a);render()}
  else if(cl.contains('alsoadd')){const v=e.target.value,d=e.target.dataset.d,a=e.target.dataset.a;if(!v)return;S.also=S.also||[];if(!S.also.some(x=>x.date===d&&x.pid===v&&x.area===a)){S.also.push({date:d,pid:v,area:a});op('alsoSet',{date:d,pid:v,area:a,on:true});toast(L('Agregado a esta área','Added to this area'))}render()}
  else if(cl.contains('tperson')&&e.target.value==='ALL'){const t=S.tasks.find(x=>x.id===e.target.dataset.id),ws=workingOn(t.date);if(!ws.length){toast(L('Nadie trabaja ese día.','No one is working that day.'),4000);render();return}
   t.pid=ws[0].id;op('taskUpdate',{id:t.id,pid:t.pid});ws.slice(1).forEach(q=>{const x=addTask(q.id,t.date,t.min,t.when,t.es,t.en,t.src,t.note,t.from);op('taskAdd',{id:x.id,date:x.date,pid:x.pid,min:x.min,when:x.when,es:x.es,en:x.en,src:x.src})});toast(L(`Tarea asignada a ${ws.length} personas`,`Task assigned to ${ws.length} people`));render()}
@@ -1772,6 +1777,7 @@ document.addEventListener('submit',e=>{
   if(jid&&JOBS[jid]&&E.t_es){const rd=v=>v.split('\n').map(x=>x.trim()).filter(Boolean),mk=l=>({t:E['t_'+l].value.trim(),p:E['p_'+l].value.trim(),r:rd(E['r_'+l].value),g:rd(E['g_'+l].value),to:E['to_'+l].value.trim()});
    const ja={id:jid,es:mk('es'),en:mk('en')};JOBS[jid]={es:ja.es,en:ja.en};op('jobUpdate',ja)}
   S.teamEdit=false;toast(L('Guardado. Los días ya creados no cambian.','Saved. Days already created do not change.'))}
+ else if(k==='addnote'){const pp=f.p.value,fr=f.from.value,to=f.to.value||f.from.value,t=f.t.value.replace(/\s+/g,' ').trim().slice(0,300);if(!pp||!fr||!t){toast(L('Elige persona, fecha y escribe la nota.','Pick a person and a date, and write the note.'));return}if(to<fr){toast(L('"Hasta" no puede ser antes de "Desde".','"To" cannot be before "From".'),5000);return}const n={id:rid('n'),pid:pp,start:fr,end:to,text:t};(S.pnotes=S.pnotes||[]).push(n);op('noteAdd',{id:n.id,pid:pp,start:fr,end:to,text:t});toast(L('Nota privada guardada','Private note saved'))}
  else if(k==='addextra'){const n=f.n.value.replace(/\s+/g,' ').trim().slice(0,30),d=f.dataset.d,a=f.dataset.a;if(!n)return;const x={id:rid('x'),date:d,area:a,name:n};(S.extras=S.extras||[]).push(x);op('extraAdd',{id:x.id,date:d,area:a,name:n});toast(L('Persona extra agregada','Extra person added'))}
  else if(k==='newrole'){const n=f.n.value.trim();if(!n)return;const id=rid('tr');S.truck.roles.push({id,name:n,sort:Math.max(0,...S.truck.roles.map(r=>r.sort))+1,active:true});op('truckRoleAdd',{id,name:n});toast(L('Puesto agregado','Position added'))}
  else if(k==='newrec'){const t=f.t.value.trim();if(!t)return;const days=[1,2,3,4,5,6,0].filter(w=>f['d'+w].checked);if(!days.length)return;const r={id:rid('rr'),es:t,en:t,days,pid:f.p.value,min:+f.m.value||30,when:f.w.value,tm:f.w.value==='time'?+f.tm.value:0};S.recurring.push(r);genRule(r,addDays(TODAY,1));op('recAdd',r);toast(L('Tarea recurrente agregada','Recurring task added'))}

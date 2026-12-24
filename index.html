@@ -1645,7 +1645,7 @@ const ACT={
  mtab:ds=>{S.mTab=ds.v;S.menu=null;if(ds.v==='dash')loadStage()},
  stageRefresh:ds=>{loadStage(true)},
  tedit:ds=>{S.tedit=S.tedit===ds.id?null:ds.id},
- reqClose:ds=>{const r=S.reqs.find(x=>x.id===ds.id);if(!r||r.status!=='new')return;r.status='done';r.pid='';r.date=TODAY;S.openTask=null;S.tasks.forEach(t=>{if(!t.done&&t.src!=='rec'&&(t.reqId===r.id||(t.es&&t.es.trim()===(r.es||'').trim())))t.done=true});op('reqClose',{id:r.id});toast(L('Solicitud cerrada como hecha.','Request closed as done.'),3000)},
+ reqClose:ds=>{const r=S.reqs.find(x=>x.id===ds.id);if(!r||r.status!=='new')return;r.status='done';r.pid='';r.date=TODAY;S.openTask=null;S.tasks.forEach(t=>{if(!t.done&&t.src!=='rec'&&(t.reqId===r.id||(!t.reqId&&t.es&&t.es.trim()===(r.es||'').trim()&&t.date===r.due)))t.done=true});op('reqClose',{id:r.id});toast(L('Solicitud cerrada como hecha.','Request closed as done.'),3000)},
  reqReopen:ds=>{const r=S.reqs.find(x=>x.id===ds.id);if(!r||r.status!=='done')return;r.status='new';r.date='';op('reqReopen',{id:r.id})},
  offOld:()=>{S.offOld=!S.offOld},
  leadDept:ds=>{S.leadDept=S.leadDept||{};S.leadDept[ds.p]=ds.v==='alt'?'alt':'own'},

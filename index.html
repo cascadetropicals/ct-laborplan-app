@@ -931,7 +931,7 @@ function areaBlock(d,a,ro,min){
  if(a==='COUNT'){}
  else if(need!=null)rows+=`<tr><th>${a==='OF'?L('Horas por sacar','Hours left to pick'):L('Horas necesarias','Hours needed')}</th><td>${need.toFixed(1)} h</td></tr><tr><th>${L('Horas del equipo','Crew hours')}</th><td>${areaHave(d,a).toFixed(1)} h</td></tr><tr><th>${L('Hora de fin','Target end time')}</th><td class="lv-${lv}"><b>${need===0?(allPicked(d,a)?L('Nada por sacar','Nothing left to pick'):ch.length?L('Sin trabajo – mueve gente','No work – move people'):'—'):(e?fT(e):L('Sin equipo','No crew'))}</b></td></tr>`;
  else if((a==='OF'||a==='REC')&&!META[d])rows+=`<tr><th>${L('Pronóstico','Forecast')}</th><td class="muted">${L('Aún no disponible del ERP','Not available from the ERP yet')}</td></tr>`;
- if((a==='OF'||a==='REC')&&need!=null){const sx=secTxt(d,a);if(sx)rows+=`<tr><th>${L('Segundos por planta','Seconds per plant')}</th><td><span style="margin-right:8px">${sx}</span>${ruleBtn('speed',1)}</td></tr>`}
+ if((a==='OF'||a==='REC')&&need!=null){const sx=secTxt(d,a);if(sx)rows+=`<tr><th>${L('Segundos por planta','Seconds per plant')}</th><td><span style="margin-right:8px">${sx}</span>${ruleBtn('speed',1,secBox(d,a))}</td></tr>`}
  if((a==='OF'||a==='REC')&&META[d])rows+=erpRow(a);
  const n=Math.max(min,c.length+(ro?0:1));
  let slots='';
@@ -946,7 +946,7 @@ function areaBlock(d,a,ro,min){
 const iBtn=(k,d)=>`<button class="ibtn" data-act="info" data-k="${k}"${d?` data-d="${d}"`:''} aria-label="${L('Cómo funciona','How this works')}" title="${L('Cómo funciona','How this works')}">i</button>`;
 /* Every link from a number to the rule behind it, so nobody has to search for where to change it */
 const RULE_L={speed:['Editar segundos en Reglas','Edit seconds in Rules'],step:['Editar segundos por paso','Edit seconds per step'],break:['Editar descansos','Edit breaks'],deadline:['Editar horas límite','Edit cutoffs'],receiving:['Editar reglas de recibo','Edit receiving rules'],auto:['Editar reglas del plan automático','Edit auto plan rules']};
-const ruleBtn=(k,short)=>S.role!=='manager'?'':`<button class="editlink" data-act="goRule" data-k="${k}">✎ ${short?L('Editar','Edit'):L(RULE_L[k][0],RULE_L[k][1])}</button>`;
+const ruleBtn=(k,short,f)=>S.role!=='manager'?'':`<button class="editlink" data-act="goRule" data-k="${k}"${f==null?'':` data-f="${f}"`}>✎ ${short?L('Editar','Edit'):L(RULE_L[k][0],RULE_L[k][1])}</button>`;
 const usesLine=(txt,...ks)=>`<div class="useline"><span>${txt}</span>${ks.map(k=>ruleBtn(k)).join('')}</div>`;
 const usedIn=(...v)=>`<div class="useline"><span><b>${L('Se usa en','Used in')}:</b></span>${v.map(x=>`<button class="editlink" data-act="mtab" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
 const s1=x=>String(Math.round(x*100)/100);
@@ -958,6 +958,8 @@ function secTxt(d,a){
  if(a==='COUNT')return s1(m.csec||0.9);
  if(a==='REC'){const os=Object.keys(m.io||{}).filter(o=>m.io[o]>0);if(sp&&os.length)return os.map(o=>`${ORGN(o)} ${s1(sp[o]||0)}`).join(' · ');return m.in&&m.in[0]>0?'~'+s1(Math.round(m.in[1]*36000/m.in[0])/10):''}
  return ''}
+/* The seconds box to put the cursor in. Several origins on one day: no box is picked, so nobody types into the wrong one */
+const secBox=(d,a)=>{if(a==='OF')return 'OF';const io=(META[d]||{}).io||{},os=Object.keys(io).filter(o=>io[o]>0);return os.length===1?os[0]:'-'};
 let infoFrom=null;
 function ofInfoClose(){const o=document.getElementById('ofinfo');if(!o)return;o.remove();const f=infoFrom;infoFrom=null;if(!f)return;const b=[...document.querySelectorAll('[data-act=info]')].find(x=>x.dataset.k===f.k&&(x.dataset.d||'')===(f.d||''));if(b)b.focus({preventScroll:true})}
 function infoOpen(k,d){
@@ -967,7 +969,7 @@ function infoOpen(k,d){
  <div class="infotop"><h3 id="infoh">${x.t}</h3><button class="fbx" data-info="x" aria-label="${L('Cerrar','Close')}">×</button></div>
  ${x.s?`<p class="muted">${x.s}</p>`:''}${x.rows.map(r=>`<div class="inforow"><div><b>${r[0]}</b><p>${r[2]}</p></div>${r[1]==null||r[1]===''?'':`<span class="infov">${r[1]}</span>`}</div>`).join('')}
  ${x.src?`<p class="fine">${x.src}</p>`:''}
- ${(x.edit||[]).length&&S.role==='manager'?`<div class="useline">${x.edit.map(e=>ruleBtn(e)).join('')}</div>`:''}
+ ${(x.edit||[]).length&&S.role==='manager'?`<div class="useline">${x.edit.map(e=>ruleBtn(e,0,e==='speed'&&k==='REC'?secBox(d,k):null)).join('')}</div>`:''}
  <button class="btn primary" data-info="x">${L('Entendido','Got it')}</button></div>`;
  o.addEventListener('click',ev=>{if(ev.target===o||ev.target.closest('[data-info]')){ev.stopPropagation();ofInfoClose()}});
  o.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.stopPropagation();ofInfoClose()}else if(ev.key==='Tab'){const f=o.querySelectorAll('button'),a=document.activeElement,k=ev.shiftKey?0:f.length-1;if(a===f[k]||a===o.firstElementChild){ev.preventDefault();f[ev.shiftKey?f.length-1:0].focus()}}});
@@ -1400,6 +1402,12 @@ function loadStage(force){
  const st=S.stage;if(st&&st.loading)return;if(!force&&st&&st.data&&Date.now()-st.at<120000)return;
  const keep=st&&st.data||null;S.stage={loading:true,data:keep,at:st?st.at:0};render();
  run('pddStage',[CRED.pid,CRED.pin]).then(r=>{S.stage=r&&r.ok?{data:r,at:Date.now()}:{err:(r&&r.error)||'error',at:Date.now(),data:keep};render()}).catch(()=>{S.stage={err:'net',at:Date.now(),data:keep};render()})}
+/* Rules shows the picking seconds, which need the day's orders. Only that number is filled in: redrawing the page would wipe what somebody is typing */
+let pickBusy=false;
+const pickShow=t=>{const e=document.querySelector('[data-pick]');if(e)e.textContent=t};
+function pickLoad(){if(PICKS!=null||pickBusy||S.role!=='manager'||(S.stage&&(S.stage.data||S.stage.loading)))return;pickBusy=true;
+ run('pddStage',[CRED.pid,CRED.pin]).then(r=>{pickBusy=false;if(!(r&&r.ok)){pickShow('—');return}if(!(S.stage&&S.stage.loading))S.stage={data:r,at:Date.now()};stData(r);pickShow(pickTx())}).catch(()=>{pickBusy=false;pickShow('—')})}
+const pickTx=()=>PICKS==null?(pickBusy?'…':'—'):(Math.round(pickSec()*10)/10).toFixed(1);
 setInterval(()=>{if(S.screen==='app'&&S.role==='manager'&&S.mTab==='dash'&&!document.hidden)loadStage(true)},180000);
 const stKind=c=>/🔴|past target|No crew/.test(c)?'bad':/🟢|✅/.test(c)?'good':/⚠|🟡|🟠/.test(c)?'warn':'';
 const stCell=c=>{const t=String(c==null?'':c),k=stKind(t),clean=t.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu,'').trim();return k?`<span class="w ${k}">${esc(clean)}</span>`:esc(clean)};
@@ -1532,7 +1540,7 @@ function speedTable(){
  const row=(k,note)=>`<tr><td><b>${speedName(k)}</b>${note?`<br><span class="muted">${note}</span>`:''}</td><td style="width:120px"><input class="spf" data-k="${k}" type="number" inputmode="decimal" min="5" max="120" step="0.5" value="${sp[k]||''}" style="width:90px" aria-label="${speedName(k)}: ${L('segundos por planta','seconds per plant')}"></td></tr>`;
  return `<table class="sh" id="rl-speed" style="margin-bottom:12px"><thead><tr class="shh"><th colspan="2">${L('Segundos por planta','Seconds per plant')}${iBtn('rSpeed')}</th></tr></thead><tbody><tr><td colspan="2">${usedIn(['day',L('Plan del día','Day plan')],['week',L('Semana','Week')],['dash','Dashboard'])}</td></tr>${row('OF',L('Desde sacar hasta revisar. Ritmo real de diciembre 2026: unos 26.','From picking to review. Real pace in December 2026: about 26.'))}<tr class="shc"><th colspan="2">${L('Recibo, por origen','Receiving, by origin')}</th></tr>${SPEEDS.slice(1).map(x=>row(x[0])).join('')}<tr><td colspan="2" class="muted">${L('Más bajo = menos horas necesarias y hora de fin más temprano. Cambia el Plan del día, la Semana, Generar plan y el Dashboard, para todos los días.','Lower = fewer hours needed and an earlier end time. It changes Day plan, Week, Generate plan and the Dashboard, for every day.')}</td></tr></tbody></table>`}
 function stepTable(){
- return `<table class="sh" id="rl-step" style="margin-bottom:12px"><thead><tr class="shh"><th colspan="2">${L('Segundos por paso (Dashboard)','Seconds per step (Dashboard)')}${iBtn('rStep')}</th></tr></thead><tbody><tr><td colspan="2">${usedIn(['dash','Dashboard'])}</td></tr><tr><td><b>${L('Recoger, por planta','Pick, per plant')}</b><div class="muted" style="font-size:12px">${L('Lo calcula la app: Sacar órdenes menos la revisión y el precio. Para cambiarlo, cambia Sacar órdenes arriba.','The app works it out: Pull orders minus review and price tags. To change it, change Pull orders above.')}</div></td><td data-pick>${PICKS==null?'—':(Math.round(pickSec()*10)/10).toFixed(1)}</td></tr>${STEPS.map(x=>`<tr data-rl data-s="step" data-k="${x[0]}"><td><b>${L(x[2],x[3])}</b></td><td style="width:120px"><input class="rlf" data-f="a" type="number" inputmode="decimal" min="0" max="900" step="0.1" value="${stepSec(x[0])}" style="width:90px" aria-label="${L(x[2],x[3])}"></td></tr>`).join('')}<tr><td colspan="2" class="muted">${L('Se usan en Hoy de un vistazo, Listo para revisar y Pedidos sin empezar. Medidos el 15 de mayo de 2026.','Used in Today at a glance, Ready for review and Orders - Not Started. Timed on May 15, 2026.')}</td></tr></tbody></table>
+ return `<table class="sh" id="rl-step" style="margin-bottom:12px"><thead><tr class="shh"><th colspan="2">${L('Segundos por paso (Dashboard)','Seconds per step (Dashboard)')}${iBtn('rStep')}</th></tr></thead><tbody><tr><td colspan="2">${usedIn(['dash','Dashboard'])}</td></tr><tr><td><b>${L('Recoger, por planta','Pick, per plant')}</b><div class="muted" style="font-size:12px">${L('Lo calcula la app: Sacar órdenes menos la revisión y el precio. Para cambiarlo, cambia Sacar órdenes arriba.','The app works it out: Pull orders minus review and price tags. To change it, change Pull orders above.')}</div></td><td data-pick>${pickTx()}</td></tr>${STEPS.map(x=>`<tr data-rl data-s="step" data-k="${x[0]}"><td><b>${L(x[2],x[3])}</b></td><td style="width:120px"><input class="rlf" data-f="a" type="number" inputmode="decimal" min="0" max="900" step="0.1" value="${stepSec(x[0])}" style="width:90px" aria-label="${L(x[2],x[3])}"></td></tr>`).join('')}<tr><td colspan="2" class="muted">${L('Se usan en Hoy de un vistazo, Listo para revisar y Pedidos sin empezar. Medidos el 15 de mayo de 2026.','Used in Today at a glance, Ready for review and Orders - Not Started. Timed on May 15, 2026.')}</td></tr></tbody></table>
  <table class="sh" id="rl-break" style="margin-bottom:12px"><thead><tr class="shh"><th colspan="3">${L('Descansos','Breaks')}${iBtn('rBreak')}</th></tr></thead><tbody><tr><td colspan="3">${usedIn(['dash','Dashboard'])}</td></tr>${BRK_DEF.map(b=>{const r=ruleRow('break',b[0]);return `<tr data-rl data-s="break" data-k="${b[0]}"><td><b>${L(b[3],b[4])}</b></td><td><input class="rlf" data-f="a" type="time" value="${r&&r.a||b[1]}" aria-label="${L('desde','from')}"></td><td><input class="rlf" data-f="b" type="time" value="${r&&r.b||b[2]}" aria-label="${L('hasta','to')}"></td></tr>`}).join('')}</tbody></table>`}
 function speedSave(k,val){
  const sp=(S.rules||{}).speed,old=sp&&sp[k],n=Math.round(parseFloat(String(val).replace(',','.'))*10)/10;
@@ -1998,7 +2006,7 @@ document.addEventListener('keydown',e=>{
 const ACT={
  lang:ds=>{S.lang=ds.v;try{localStorage.setItem('pdd_lang',ds.v)}catch(e){}if(S.screen==='app'&&S.role!=='kiosk')op('lang',{lang:ds.v});if(S.fb)fbDraw()},
  info:ds=>infoOpen(ds.k,ds.d),
- goRule:ds=>{ofInfoClose();S.menu=null;if(ds.k==='auto'){S.mTab='team';S.teamTab='auto'}else S.mTab='rules';setTimeout(()=>{const e=document.getElementById('rl-'+ds.k);if(!e)return;e.scrollIntoView({block:'start',behavior:'auto'});window.scrollBy(0,-70);e.classList.add('ruleflash');setTimeout(()=>e.classList.remove('ruleflash'),2500);const f=e.querySelector('input,select');if(f&&!matchMedia('(pointer:coarse)').matches)f.focus({preventScroll:true})},80)},
+ goRule:ds=>{ofInfoClose();S.menu=null;if(ds.k==='auto'){S.mTab='team';S.teamTab='auto'}else{S.mTab='rules';pickLoad()}setTimeout(()=>{const e=document.getElementById('rl-'+ds.k);if(!e)return;e.scrollIntoView({block:'start',behavior:'auto'});window.scrollBy(0,-70);e.classList.add('ruleflash');setTimeout(()=>e.classList.remove('ruleflash'),2500);const f=ds.f==='-'?null:ds.f?e.querySelector(`[data-k="${ds.f}"]`):e.querySelector('input,select');if(f&&!matchMedia('(pointer:coarse)').matches)f.focus({preventScroll:true})},80)},
  fbOpen:()=>ptStart(),
  ptAgain:()=>{const f=S.fb;if(!f||f.sending)return;ptStart({kind:f.kind,t3:f.t3,ph:f.ph.filter(p=>!p.shot)})},
  ptKind:ds=>{const f=S.fb;if(!f)return;f.kind=ds.v;fbDraw('#fbt')},
@@ -2014,7 +2022,7 @@ const ACT={
  retry:()=>{S.screen='boot';render();boot()},
  pick:ds=>{S.login.sel=ds.id;S.login.err=''},
  back:()=>{S.login.sel=null;S.login.err=''},
- mtab:ds=>{S.mTab=ds.v;S.menu=null;if(ds.v==='dash')loadStage()},
+ mtab:ds=>{S.mTab=ds.v;S.menu=null;if(ds.v==='dash')loadStage();if(ds.v==='rules')pickLoad()},
  stageRefresh:ds=>{loadStage(true)},
  tedit:ds=>{S.tedit=S.tedit===ds.id?null:ds.id},
  reqClose:ds=>{const r=S.reqs.find(x=>x.id===ds.id);if(!r||r.status!=='new')return;r.status='done';r.pid='';r.date=TODAY;r.by=S.me?S.me.name:'';r.at=nowStamp();S.openTask=null;S.tasks.forEach(t=>{if(!t.done&&t.src!=='rec'&&(t.reqId===r.id||(!t.reqId&&t.es&&t.es.trim()===(r.es||'').trim()&&t.date===r.due)))setDone(t,true)});op('reqClose',{id:r.id});toast(L('Solicitud cerrada como hecha.','Request closed as done.'),3000)},

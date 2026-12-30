@@ -1068,6 +1068,7 @@ const INFO={
    [L('Empacar','Box hrs'),null,boxTxt()]],src:erpSrc(),edit:['speed','step','deadline']}),
  late:()=>({t:L('Pedidos atrasados','Late orders'),rows:[
    [L('Qué pedidos','Which orders'),null,L('Confirmed o Reserved, sin recoger, y el día en que se debían recoger ya pasó.','Confirmed or Reserved, not picked, and the day they should have been picked has passed.')],
+   [L('Cuáles no salen','Which are left out'),null,L('Entregas sin Dispatch Date en el ERP: nadie las ha puesto en un camión todavía. Salen aquí en cuanto tengan fecha, si ya van tarde.','Deliveries with no Dispatch Date in the ERP: nobody has put them on a truck yet. They show here once they have a date, if they are late.')],
    [L('Por qué importa','Why it matters'),null,L('Ya no cuentan en ningún día: ni en las horas ni en la hora de fin. Aquí se ven para que no se pierdan.','They no longer count on any day: not in the hours, not in the end time. They show here so they are not lost.')],
    [L('Qué hacer','What to do'),null,L('Recógelos, o corrige la fecha de envío o cancélalos en el ERP. Salen de esta lista con la siguiente exportación.','Pick them, or correct the ship date or cancel them in the ERP. They leave this list with the next export.')],
    [L('Creado después del envío','Created after ship date'),null,L('El pedido se creó cuando su fecha de envío ya había pasado. Revisa la fecha en el ERP.','The order was created when its ship date had already passed. Check the date in the ERP.')]],src:erpSrc()}),

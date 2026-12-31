@@ -490,6 +490,7 @@ tr.conf .tperson{border-color:var(--bad);color:var(--bad);font-weight:700}
 .useline{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:13px;color:var(--muted);margin:6px 0}
 .editlink{display:inline-flex;align-items:center;min-height:30px;padding:3px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
 .editlink:hover{border-color:currentColor}
+a.editlink{text-decoration:none}.countbig{display:flex;align-items:center;justify-content:center;min-height:48px;margin:10px 0;text-decoration:none;color:var(--ink);font-size:16px}
 @media (pointer:coarse){.editlink{min-height:40px}}
 .ruleflash{animation:ruleflash 2.4s ease-out;border-radius:8px}
 @keyframes ruleflash{0%,60%{box-shadow:0 0 0 4px #F2C230}100%{box-shadow:0 0 0 4px transparent}}
@@ -697,7 +698,7 @@ function weekTasksGrid(days){
    return s;
   }
   if(a==='OF'||a==='REC'||a==='COUNT'){
-   s+=`<tr><th>${L('Unidades','Units')}</th>${days.map(d=>{const u=areaUnits(d,a);if(a==='REC'&&dow(d)===6){const cu=areaUnits(d,'COUNT');return `<td><span class="chip a-COUNT">${L('Conteo cíclico','Cycle count')}</span>${cu!=null?' <b>'+n0(cu)+'</b>':''}</td>`}return `<td>${so(d)?'':u!=null?'<b>'+n0(u)+'</b>':'<span class="muted">—</span>'}</td>`}).join('')}</tr>`;
+   s+=`<tr><th>${L('Unidades','Units')}</th>${days.map(d=>{const u=areaUnits(d,a);if(a==='REC'&&dow(d)===6){const cu=areaUnits(d,'COUNT');return `<td><span class="chip a-COUNT">${L('Conteo cíclico','Cycle count')}</span>${cu!=null?' <b>'+n0(cu)+'</b>':''}<div style="margin-top:6px">${countLink()}</div></td>`}return `<td>${so(d)?'':u!=null?'<b>'+n0(u)+'</b>':'<span class="muted">—</span>'}</td>`}).join('')}</tr>`;
    if(a==='OF'){const sp=d=>(META[d]||{}).split,cell=f=>days.map(d=>{const x=sp(d);return `<td>${sat(d)||!x?'':f(x)}</td>`}).join('');
     s+=`<tr><th>${L('Pickups','Pickups')}</th>${cell(x=>n0(x.pick))}</tr><tr><th>FedEx<br><span class="muted" style="font-size:11px">${L('unidades / pallets','units / pallets')}</span></th>${cell(x=>n0(x.fedex)+' / '+n0(x.pal))}</tr><tr><th>${L('Entregas','Deliveries')}</th>${cell(x=>n0(x.deliv))}</tr>`}
    if(a==='REC')s+=`<tr><th>${L('Llega','Incoming')}</th>${days.map(d=>{if(sat(d))return'<td></td>';const fr=((META[d]&&META[d].from)||'').split(' / ').filter(Boolean);return `<td>${fr.map(o=>(o==='FL'||o==='CA')&&!ro(d)?mvSel(d,o):o).join(' / ')}${mvNote(d)}</td>`}).join('')}</tr>`;
@@ -939,7 +940,7 @@ function areaBlock(d,a,ro,min){
  if(a==='COUNT'){rows+=`<tr><th>${L('Unidades','Units')}</th><td><b>${units!=null?n0(units):'—'}</b></td></tr><tr><th>${L('Meta de hora de fin','End-time goal')}</th><td class="lv-${lv}"><b>${e?endTx(e):'—'}</b></td></tr>`}
  else if(units!=null)rows+=`<tr><th>${a==='OF'?L('Unidades por sacar','Units left to pick'):L('Unidades totales','Total units')}</th><td><b>${n0(units)}</b></td></tr>`;
  if(a==='REC'&&(m.from||m.mv||m.mf))rows+=`<tr><th>${L('Llega','Incoming')}</th><td>${m.from||'—'}${mvNote(d)}</td></tr>`;
- if(a==='COUNT'){}
+ if(a==='COUNT'){rows+=`<tr><th>${L('App de conteo','Count app')}</th><td>${countLink()}</td></tr>`}
  else if(need!=null)rows+=`<tr><th>${a==='OF'?L('Horas por sacar','Hours left to pick'):L('Horas necesarias','Hours needed')}</th><td>${need.toFixed(1)} h${a==='OF'&&boxH(m)?` <span class="muted">${L(`(con ${boxH(m).toFixed(1)} h de empacar ${n0(m.box[1])} cajas)`,`(incl. ${boxH(m).toFixed(1)} h boxing, ${n0(m.box[1])} boxes)`)}</span>`:''}</td></tr><tr><th>${L('Horas del equipo','Crew hours')}</th><td>${areaHave(d,a).toFixed(1)} h</td></tr><tr><th>${L('Hora de fin','Target end time')}</th><td class="lv-${lv}"><b>${need===0?(allPicked(d,a)?L('Nada por sacar','Nothing left to pick'):ch.length?L('Sin trabajo – mueve gente','No work – move people'):'—'):(e?endTx(e):L('Sin equipo','No crew'))}</b></td></tr>`;
  else if((a==='OF'||a==='REC')&&!META[d])rows+=`<tr><th>${L('Pronóstico','Forecast')}</th><td class="muted">${L('Aún no disponible del ERP','Not available from the ERP yet')}</td></tr>`;
  if((a==='OF'||a==='REC')&&need!=null){const sx=secTxt(d,a);if(sx)rows+=`<tr><th>${L('Segundos por planta','Seconds per plant')}</th><td><span style="margin-right:8px">${sx}</span>${ruleBtn('speed',1,secBox(d,a))}</td></tr>`}
@@ -1296,6 +1297,9 @@ function jobView(job){
  return `<div class="job"><h3>${j.t}</h3><p class="purpose">${j.p}</p><h4>${L('Responsabilidades','Responsibilities')}</h4><ul>${j.r.map(x=>`<li>${x}</li>`).join('')}</ul><h4>${L('Metas','Goals')}</h4><ul class="goals">${j.g.map(x=>`<li>${x}</li>`).join('')}</ul><h4>${L('Reporta a','Reports to')}</h4><p style="margin:0">${j.to}</p></div>`;
 }
 
+/* Link to the Count Cycle app (its own app with its own Google sign-in). Not on the kiosk: that screen must stay on this app. */
+const COUNT_URL='https://cascadetropicals.github.io/ct-count-app/';
+const countLink=big=>S.role==='kiosk'?'':`<a class="${big?'btn countbig':'editlink'}" href="${COUNT_URL}" target="_blank" rel="noopener">${big?L('Abrir la app Count Cycle','Open the Count Cycle app'):L('Abrir Count Cycle','Open Count Cycle')} ↗</a>${big?`<p class="fine" style="margin:-4px 0 10px;text-align:center">${L('Entra con la cuenta de Google del equipo Count Cycle.','Sign in with the Count Cycle team Google account.')}</p>`:''}`;
 /* ---------- PHONE: shared ---------- */
 const notesFor=(pid,d)=>(S.pnotes||[]).filter(n=>n.pid===pid&&n.start<=d&&d<=n.end);
 const pnBox=(pid,d)=>notesFor(pid,d).map(n=>`<div class="callout" style="background:var(--surface-2);border:2px solid var(--warn)"><div><b>${L('Nota privada','Private note')}:</b> ${esc(n.text)}</div></div>`).join('');
@@ -1312,6 +1316,7 @@ function planCard(pid,d){
  ${META[d]&&META[d].note&&isPub(d)?`<div class="callout" style="background:var(--surface-2);border-color:var(--line)"><div><b>${L('Nota del día','Day note')}: ${L(META[d].note[0],META[d].note[1])}</b></div></div>`:''}
  <div class="arrive"><span>${L('Entrada','Start')}</span><b>${fT(early?startOf(d)-30:startOf(d))}</b>${early?`<small>${L('30 min antes por Jail y Banderas Blancas','30 min early for Jail & white flags')}</small>`:''}</div>
  <div class="band a-${a}"><small>${L('Te toca','You\'re on')}</small><b>${aL(a)}</b><span>${L('Repórtate con','Report to')} ${reportTo(p,a)}</span></div>
+ ${a==='COUNT'||alsoRows(d,pid).some(r=>r.area==='COUNT')?countLink(1):''}
  ${partOf(pid,d).map(o=>`<div class="callout" style="background:var(--surface-2);border-color:var(--line)"><div><b>${o.type==='early'?L('Sales temprano a las ','You leave early at ')+fT(o.tm):o.type==='late'?L('Entras tarde a las ','You come in late at ')+fT(o.tm):L('Cita','Appointment')+(o.tm?' · '+fT(o.tm):'')}</b>${o.note?` · ${esc(o.note)}`:''}</div></div>`).join('')}
  ${alsoRows(d,pid).length?`<div class="goal">${L('También trabajas en','You also work in')}: <b>${esc(alsoNote(pid,d))}</b> · ${L('tu tiempo se reparte entre las áreas','your time is shared between the areas')}</div>`:''}
  ${trLine(pid,d)}
@@ -1367,6 +1372,7 @@ function rLead(pid){
   const all=cr.flatMap(q=>dayTasks(q.id,d)),done=all.filter(t=>t.done).length;
   const units=areaUnits(d,main),e=estEnd(d,main),lv=level(d,main);
   body+=`<div class="plan-date">${dLong(d)}</div><div class="sum"><div><span>${aS(main)}</span><b>${units!=null?n0(units)+' u':'—'}</b></div><div><span>${L('Fin estimado','Est. finish')}</span><b class="lv-${lv}">${e?endTx(e):'—'}</b></div><div><span>${L('Equipo','Crew')}</span><b>${cr.length}</b></div><div><span>${L('Tareas','Tasks')}</span><b>${done}/${all.length}</b></div><div class="prog"><i style="width:${all.length?done/all.length*100:0}%"></i></div>${main==='REC'&&META[d]&&META[d].from?`<div style="grid-column:1/-1"><span>${L('Llega','Incoming')}</span><b style="font-size:18px">${META[d].from}</b></div>`:''}</div>`;
+  if(areas.includes('COUNT')&&cr.some(q=>areaOf(q.id,d)==='COUNT'||alsoRows(d,q.id).some(r=>r.area==='COUNT')))body+=countLink(1);
   const exl=areas.flatMap(a=>xs(d,a));
   body+=exl.map(q=>`<div class="crew"><div class="crew-h"><b>${esc(q.name)}</b><span class="chip">${L('Extra','Extra')}</span></div><p class="fine">${L('Persona extra de hoy','Extra person for today')}</p></div>`).join('');
   body+=cr.map(q=>{const ts=dayTasks(q.id,d);return `<div class="crew"><div class="crew-h"><b>${q.name}</b>${chip(areaOf(q.id,d))}</div>${alsoRows(d,q.id).length?`<div class="trtag">${L('También en','Also in')}: <b>${esc(alsoNote(q.id,d))}</b></div>`:''}${trTag(q.id,d)}${ts.map(taskBtn).join('')||`<p class="fine">${L('Trabaja en tu área y no tiene tareas','Works in your area and has no tasks')}</p>`}</div>`}).join('');

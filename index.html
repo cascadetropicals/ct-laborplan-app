@@ -1981,23 +1981,27 @@ function ptEnd(){
 }
 async function ptChosen(el){
  const keep=PT.keep,about=el?ptLabel(el):'',row=el&&el.closest('tr'),where=row&&row!==el?ptCut([...row.cells].map(c=>{const q=c.querySelector('select');return q?ptLabel(q):c.innerText}).join(' '),70):'',screen=ptScreen();
- const rc=el?el.getBoundingClientRect():null;
  PT.bar.querySelector('span').textContent=L('Tomando la captura…','Taking the screenshot…');PT.box.style.display='none';
  PT.bar.querySelectorAll('button').forEach(b=>b.disabled=true);
  let shot='';
- try{shot=await Promise.race([ptShot(rc),new Promise(r=>setTimeout(()=>r(''),15000))])}catch(e){}
+ try{shot=await Promise.race([ptShot(el),new Promise(r=>setTimeout(()=>r(''),15000))])}catch(e){}
  ptEnd();
  S.fb={pt:true,step:2,q1:'',q2:'',n1:'',n2:'',kind:keep.kind||'',t3:keep.t3||'',ph:[...(shot?[{url:shot,b64:shot.split(',')[1],shot:true}]:[]),...(keep.ph||[])].slice(0,FB.MAX_PHOTOS),perr:'',noShot:!shot,about,where:where===about?'':where,screen,sending:false,err:false,done:false,manual:true};
  S.fbShown=true;S.fbPrev=document.activeElement;fbFileIn();fbDraw(S.fb.kind?'#fbt':'.ptkinds button');
 }
-async function ptShot(rc){
+async function ptShot(el){
  if(!await ptLib())return '';
+ let rc=null;if(el)el.setAttribute('data-ptpick','');
+ try{
  const sc=Math.min(1.5,FB.PHOTO_EDGE/Math.max(innerWidth,innerHeight)),cv=await window.html2canvas(document.body,{x:scrollX,y:scrollY,width:innerWidth,height:innerHeight,scale:sc,useCORS:true,logging:false,backgroundColor:getComputedStyle(document.body).backgroundColor,
   ignoreElements:n=>!!(n.dataset&&n.dataset.pt)||n.id==='fb'||n.id==='toast',
   // html2canvas paints shadows as solid grey blocks over the page (week header, side menu), so the copy has none
-  onclone:doc=>{const st=doc.createElement('style');st.textContent='*,*::before,*::after{box-shadow:none!important}';doc.head.appendChild(st)}});
+  onclone:doc=>{const st=doc.createElement('style');st.textContent='*,*::before,*::after{box-shadow:none!important}';doc.head.appendChild(st);
+   // The outline goes where the thing is IN THE COPY: the copy has no scrollbars, so things can sit some px further right than on the screen
+   const c=doc.querySelector('[data-ptpick]'),w=doc.defaultView;if(c){const r=c.getBoundingClientRect();rc={left:r.left+w.scrollX-scrollX,top:r.top+w.scrollY-scrollY,width:r.width,height:r.height}}}});
  if(rc){const g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.strokeStyle='#E8851A';g.lineWidth=4;g.strokeRect(rc.left*sc-3,rc.top*sc-3,rc.width*sc+6,rc.height*sc+6)}
  return cv.toDataURL('image/jpeg',FB.PHOTO_Q);
+ }finally{if(el)el.removeAttribute('data-ptpick')}
 }
 const ptCtx=f=>[f.screen,f.where,f.about?'"'+f.about+'"':L('Toda la pantalla','Whole screen')].filter(Boolean).join(' > ');
 const ptText=f=>(`[${(PT_KINDS.find(k=>k[0]===f.kind)||[])[2]||'-'}] ${f.t3.trim().slice(0,PT_MAX)}\nWhere: ${[f.screen,f.where,f.about?'"'+f.about+'"':'Whole screen'].filter(Boolean).join(' > ')}`).slice(0,FB.MAX);

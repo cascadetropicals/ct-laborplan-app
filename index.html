@@ -1993,7 +1993,9 @@ async function ptChosen(el){
 async function ptShot(rc){
  if(!await ptLib())return '';
  const sc=Math.min(1.5,FB.PHOTO_EDGE/Math.max(innerWidth,innerHeight)),cv=await window.html2canvas(document.body,{x:scrollX,y:scrollY,width:innerWidth,height:innerHeight,scale:sc,useCORS:true,logging:false,backgroundColor:getComputedStyle(document.body).backgroundColor,
-  ignoreElements:n=>!!(n.dataset&&n.dataset.pt)||n.id==='fb'||n.id==='toast'});
+  ignoreElements:n=>!!(n.dataset&&n.dataset.pt)||n.id==='fb'||n.id==='toast',
+  // html2canvas paints shadows as solid grey blocks over the page (week header, side menu), so the copy has none
+  onclone:doc=>{const st=doc.createElement('style');st.textContent='*,*::before,*::after{box-shadow:none!important}';doc.head.appendChild(st)}});
  if(rc){const g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.strokeStyle='#E8851A';g.lineWidth=4;g.strokeRect(rc.left*sc-3,rc.top*sc-3,rc.width*sc+6,rc.height*sc+6)}
  return cv.toDataURL('image/jpeg',FB.PHOTO_Q);
 }

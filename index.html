@@ -442,6 +442,10 @@ body{font-size:15px}
 #bar .barr{display:flex;align-items:center;gap:10px}
 .barlink{color:#fff!important;opacity:.85}
 @media (max-width:520px){.fbbar,.wntx{display:none}}
+.bootbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bootbar i{display:block;width:35%;height:100%;border-radius:3px;background:var(--leaf);animation:bootgo 1.4s ease-in-out infinite alternate}
+@keyframes bootgo{from{transform:translateX(0)}to{transform:translateX(186%)}}
+.bootmsg{margin:4px 0 0;font-size:18px;font-weight:600}.bootslow{margin:0;animation:bootin .3s 6s both}@keyframes bootin{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.bootbar i{animation:none;width:100%;opacity:.5}}
 .wnbtn{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:44px;text-decoration:none}.wntx{text-decoration:underline}
 .wnbtn svg{display:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .wnn{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#2F8F4E;color:#fff;font-size:12px;font-weight:700;line-height:1}
@@ -1671,6 +1675,7 @@ const verN=v=>parseInt(String(v||'0').split('|')[0],10)||0;
 const Q=[];let busy=false,retryT=null;
 function op(name,args){if(PLANOPS.includes(name)&&args&&args.date&&S.published&&S.published[args.date]&&args.date>=TODAY){const mn=NOW0+Math.floor((Date.now()-NOWAT)/60000);S.chg=S.chg||{};S.chg[args.date]=args.date.slice(0,0)+TODAY+' '+pad(Math.floor(mn/60)%24)+':'+pad(mn%60)+':00'}Q.push({name,args});setSync();pump()}
 function setSync(){
+ try{localStorage.setItem('pdd_last_lang',S.lang)}catch(e){} // language of the next loading screen
  S.sync=Q.length||busy?(retryT?'off':'save'):'ok';
  const el=document.getElementById('sync');if(!el)return;
  el.className='sync '+S.sync;
@@ -1735,6 +1740,8 @@ function doLogin(pid,pin){
 function boot(){
  let c=null;try{c=JSON.parse(localStorage.getItem('pdd_cred')||'null')}catch(e){}
  if(c&&c.pid&&c.pin){
+  try{const l=localStorage.getItem('pdd_last_lang');if(l==='en'||l==='es')S.lang=l}catch(e){}
+  S.screen='boot';render(); // never an empty page while the server answers
   run('pddLogin',[c.pid,c.pin]).then(r=>{
    if(r&&r.ok){CRED=c;startApp(r.state)}
    else{try{localStorage.removeItem('pdd_cred')}catch(e){}S.screen='login';render();loadList()}
@@ -1763,6 +1770,8 @@ function rPin(){
 function rErr(){return `<div class="login"><h1 style="font-size:40px">${L('Sin conexión','No connection')}</h1><p class="muted">${L('No se pudo cargar la app. Revisa el internet e intenta de nuevo.','The app could not load. Check the internet and try again.')}</p><button class="btn primary" data-act="retry">${L('Reintentar','Retry')}</button></div>`}
 function roleName(){const m=S.me;if(!m)return'';return {manager:L('Gerente','Manager'),lead:L('Líder','Lead'),member:L('Equipo','Team'),kiosk:L('Pantalla del piso','Floor screen')}[m.role]||''}
 
+// Shown while the server answers (some seconds). After 6 s a second line says that this is normal.
+const rBoot=()=>`<div class="login" role="status"><h1>Plan del <span>Día</span></h1><div class="bootbar"><i></i></div><p class="bootmsg">${L('Cargando el plan…','Loading the plan…')}</p><p class="muted bootslow">${L('A veces tarda hasta medio minuto. No cierres la app.','Sometimes this takes up to half a minute. Keep the app open.')}</p></div>`;
 /* ---------- RENDER ---------- */
 function renderBar(){
  const b=document.getElementById('bar');
@@ -1774,7 +1783,7 @@ function render(){
  const keep={};document.querySelectorAll('[data-keep]').forEach(el=>keep[el.dataset.keep]=[el.scrollLeft,el.scrollTop]);
  renderBar();
  let inner='',mode='';
- if(S.screen==='boot')inner=`<div class="login"><h1>Plan del <span>Día</span></h1><p class="muted">${L('Cargando…','Loading…')}</p></div>`;
+ if(S.screen==='boot')inner=rBoot();
  else if(S.screen==='login')inner=S.login.sel?rPin():rLogin();
  else if(S.screen==='error')inner=rErr();
  else if(S.role==='manager'){inner=rManager();mode='mgr'}

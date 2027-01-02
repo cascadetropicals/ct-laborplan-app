@@ -441,7 +441,15 @@ body{font-size:15px}
 #bar .brand small{opacity:.75;font-size:12px}
 #bar .barr{display:flex;align-items:center;gap:10px}
 .barlink{color:#fff!important;opacity:.85}
-@media (max-width:520px){.fbbar{display:none}}
+@media (max-width:520px){.fbbar,.wntx{display:none}}
+.wnbtn{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:44px;text-decoration:none}.wntx{text-decoration:underline}
+.wnbtn svg{display:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wnn{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#2F8F4E;color:#fff;font-size:12px;font-weight:700;line-height:1}
+@media (max-width:520px){#bar{gap:6px}#bar .barr{gap:6px;flex:none}#bar .seg{flex-wrap:nowrap}#bar .seg button{padding-inline:9px}#bar .brand{min-width:0}#bar .brand b,#bar .brand small{white-space:nowrap}#bar .brand b{font-size:19px}#bar .barlink{white-space:nowrap;padding-inline:2px}}
+@media (max-width:379px){#bar .brand b{font-size:16px;letter-spacing:0}}
+@media (max-width:520px){.wnbtn{justify-content:center;min-width:44px;padding:0}.wnbtn svg{display:block}.wnbtn .wnn{position:absolute;top:0;right:-3px;border:2px solid var(--frame)}}
+.wnl{max-height:58vh;overflow-y:auto}.wnr{display:flex;gap:10px;padding:12px 0;line-height:1.4}.wnr+.wnr{border-top:1px solid var(--line)}
+.wnr i{flex:none;width:8px;height:8px;margin-top:7px;border-radius:50%}.wnr.new i{background:#2F8F4E}.wnr span{flex:1;min-width:0}.wnr.new span{font-weight:600}.wnr time{flex:none;color:var(--muted);font-size:13px;line-height:22px}
 @media (min-width:521px){.fbphone{display:none}}
 .sync{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.12)}
 .sync.save{background:var(--warn-bg);color:var(--warn)} .sync.off{background:var(--bad-bg);color:var(--bad)}
@@ -1759,7 +1767,7 @@ function roleName(){const m=S.me;if(!m)return'';return {manager:L('Gerente','Man
 function renderBar(){
  const b=document.getElementById('bar');
  if(S.screen!=='app'){b.innerHTML=`<div class="brand"><b>Plan del Día</b><small>Cascade Tropicals</small></div>`;return}
- b.innerHTML=`<div class="brand"><b>Plan del Día</b><small>${S.role==='kiosk'?roleName():esc(S.me.name)+' · '+roleName()}</small></div><div class="barr"><span id="sync" class="sync ${S.sync}">✓</span><div class="seg"><button class="${S.lang==='es'?'on':''}" data-act="lang" data-v="es">ES</button><button class="${S.lang==='en'?'on':''}" data-act="lang" data-v="en">EN</button></div>${/^(manager|lead)$/.test(S.role)?`<button class="linkbtn barlink fbbar" data-act="fbOpen">${L('Opinión','Feedback')}</button>`:''}<button class="linkbtn barlink" data-act="logout">${L('Salir','Sign out')}</button></div>`;
+ b.innerHTML=`<div class="brand"><b>Plan del Día</b><small>${S.role==='kiosk'?roleName():esc(S.me.name)+' · '+roleName()}</small></div><div class="barr"><span id="sync" class="sync ${S.sync}">✓</span><div class="seg"><button class="${S.lang==='es'?'on':''}" data-act="lang" data-v="es">ES</button><button class="${S.lang==='en'?'on':''}" data-act="lang" data-v="en">EN</button></div>${wnBtn()}${/^(manager|lead)$/.test(S.role)?`<button class="linkbtn barlink fbbar" data-act="fbOpen">${L('Opinión','Feedback')}</button>`:''}<button class="linkbtn barlink" data-act="logout">${L('Salir','Sign out')}</button></div>`;
  setSync();
 }
 function render(){
@@ -1782,6 +1790,41 @@ function render(){
 function copyText(t){
  if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t);
  return new Promise((ok,bad)=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')?ok():bad()}catch(e){bad()}a.remove()});
+}
+/* ---------- WHAT'S NEW (top bar, green number) ---------- */
+// At EVERY deploy add one short line on top per change people notice: n = highest n + 1 (never reuse an n), d = deploy date in Pacific time, keep 12 lines.
+// r = who sees the line: m = managers, l = leads. This file is public: no names, no amounts.
+const WHATS_NEW=[
+ {n:8,d:'2026-12-31',r:'ml',es:'Abre la app Count Cycle directo desde el plan',en:'Open the Count Cycle app straight from the plan'},
+ {n:7,d:'2026-12-29',r:'m',es:'El Dashboard avisa de las órdenes atrasadas',en:'The Dashboard warns about late orders'},
+ {n:6,d:'2026-12-29',r:'m',es:'Las tareas muestran quién las marcó como hechas',en:'Tasks show who marked them as done'},
+ {n:5,d:'2026-12-29',r:'m',es:'Botones de información explican cómo se calcula cada número',en:'Info buttons explain how the numbers are calculated'},
+ {n:4,d:'2026-12-29',r:'m',es:'Cambia los segundos por planta y las horas límite en Reglas',en:'Change seconds per plant and cutoff times in Rules'},
+ {n:3,d:'2026-12-29',r:'m',es:'Mira a qué hora debe terminar cada revisión',en:'See what time each review should be done'},
+ {n:2,d:'2026-12-29',r:'ml',es:'Toca cualquier cosa en la pantalla para dar tu opinión',en:'Tap anything on the screen to give feedback'},
+ {n:1,d:'2026-12-29',r:'m',es:'Ya no se pueden dar tareas a quien está libre',en:'Tasks can no longer go to someone who is off'}
+];
+const WN_KEY='plandeldia.whatsNew'; // one key per app: all apps share cascadetropicals.github.io
+const wnList=()=>{const k={manager:'m',lead:'l'}[S.role];return k?WHATS_NEW.filter(u=>u.r.includes(k)):[]};
+// Highest number this device has seen. First start: only the newest 3 lines count as new.
+function wnSeen(){const l=wnList();try{const v=localStorage.getItem(WN_KEY);return v===null?(l[3]?l[3].n:0):Number(v)||0}catch(e){return l.length?l[0].n:0}}
+const wnCount=()=>{const s=wnSeen();return wnList().filter(u=>u.n>s).length};
+function wnBtn(){
+ if(!wnList().length)return '';const n=wnCount(),t=L('Novedades',"What's new");
+ return `<button class="linkbtn barlink wnbtn" data-act="wnOpen" aria-label="${t}${n?', '+L(n===1?'1 nueva':n+' nuevas',n===1?'1 update':n+' updates'):''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l8 4V6l-8 4H4zM18.5 9.5a4 4 0 0 1 0 5M8 14.5V19h2.5v-3.2"/></svg><span class="wntx">${t}</span>${n?`<span class="wnn">${n}</span>`:''}</button>`;
+}
+function wnClose(){const o=document.getElementById('wnbox');if(!o)return;o.remove();const b=document.querySelector('[data-act=wnOpen]');if(b)b.focus({preventScroll:true})}
+function wnOpen(){
+ wnClose();const seen=wnSeen(),l=wnList();if(!l.length)return;
+ try{localStorage.setItem(WN_KEY,String(WHATS_NEW[0].n))}catch(e){}
+ const o=document.createElement('div');o.id='wnbox';o.className='infowrap';
+ o.innerHTML=`<div class="infocard" role="dialog" aria-modal="true" aria-labelledby="wnh" tabindex="-1">
+ <div class="infotop"><h3 id="wnh">${L('Novedades',"What's new")}</h3><button class="fbx" data-info="x" aria-label="${L('Cerrar','Close')}">×</button></div>
+ <div class="wnl">${l.map(u=>`<div class="wnr${u.n>seen?' new':''}"><i></i><span>${L(u.es,u.en)}</span><time>${fD(u.d,{month:'short',day:'numeric'})}</time></div>`).join('')}</div>
+ <button class="btn primary" data-info="x">${L('Entendido','Got it')}</button></div>`;
+ o.addEventListener('click',ev=>{if(ev.target===o||ev.target.closest('[data-info]')){ev.stopPropagation();wnClose()}});
+ o.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.stopPropagation();wnClose()}else if(ev.key==='Tab'){const f=o.querySelectorAll('button'),a=document.activeElement,k=ev.shiftKey?0:f.length-1;if(a===f[k]||a===o.firstElementChild){ev.preventDefault();f[ev.shiftKey?f.length-1:0].focus()}}});
+ document.body.appendChild(o);o.firstElementChild.focus({preventScroll:true});
 }
 /* ---------- FEEDBACK (monthly popup for managers and leads) ---------- */
 // Questions and texts live here. Answers are sent with the 'feedback' op and stored in the FEEDBACK tab.
@@ -2046,6 +2089,7 @@ document.addEventListener('keydown',e=>{
 const ACT={
  lang:ds=>{S.lang=ds.v;try{localStorage.setItem('pdd_lang',ds.v)}catch(e){}if(S.screen==='app'&&S.role!=='kiosk')op('lang',{lang:ds.v});if(S.fb)fbDraw()},
  info:ds=>infoOpen(ds.k,ds.d),
+ wnOpen:()=>wnOpen(),
  minBox:ds=>{const m=mins();if(ds.on==='1')m[ds.k]=[...new Set((m[ds.k]||[]).concat(ds.ids?ds.ids.split(','):[]))].slice(-300);else delete m[ds.k];try{localStorage.setItem('pdd_min',JSON.stringify(m))}catch(e){}setTimeout(()=>{const b=document.querySelector(`[data-act=minBox][data-k="${ds.k}"]`);if(b)b.focus({preventScroll:true})},0)},
  goRule:ds=>{ofInfoClose();S.menu=null;if(ds.k==='auto'){S.mTab='team';S.teamTab='auto'}else{S.mTab='rules';pickLoad()}setTimeout(()=>{const e=document.getElementById('rl-'+ds.k);if(!e)return;e.scrollIntoView({block:'start',behavior:'auto'});window.scrollBy(0,-70);e.classList.add('ruleflash');setTimeout(()=>e.classList.remove('ruleflash'),2500);const f=ds.f==='-'?null:ds.f?e.querySelector(`[data-k="${ds.f}"]`):e.querySelector('input,select');if(f&&!matchMedia('(pointer:coarse)').matches)f.focus({preventScroll:true})},80)},
  fbOpen:()=>ptStart(),
